@@ -118,7 +118,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Open items
 - Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
   `firestore.rules` change must again be published in the console.
-- **Publish `firestore.rules` (chat added 19 Dec)** — until then the chat tab stays hidden (listener refused).
+- Rules with chat published by owner 19 Dec (owner's word). If the chat tab is missing, the live rules lack `chat`.
 - FIXED 19 Dec: people not yet let in hung on "Loading…" (`shownRole` started null). Owner to confirm → waiting screen.
 - Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
