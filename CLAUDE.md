@@ -10,8 +10,9 @@ WhatsApp group between the gate and the pickup team:
 surname (first name / address / box no. for duplicates) → Enter picks a single match → boxes + extras (Beef, Lamb…)
 come from the sheet already ticked → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
-(scale 0.78ⁿ, up to 5 shown, `--s`/`--w` CSS vars, all sizes in em), full queue down the right. Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
-and the queue moves up; **Undo** bar for mistakes.
+(scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards
+down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
+and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) for mistakes.
 **Admin** (Google sign-in; owner = first to claim): live dashboard (boxes due / collected / at pickup / remaining,
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
@@ -43,7 +44,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   is the one accent; neutral ramp + hairlines, no heavy shadows; radii 6/10/14/18 (`--r-*` vars); sentence-case
   labels; line icons via `icon()` in `ui.js` (inline SVG built with createElementNS, no emoji); box numbers are kraft
   box-label tags with a punched hole (`.chip.box`, `.pbox`) everywhere. Pickup keeps weights 700–800 on regs/boxes
-  on purpose (read from metres away). Test-mode hazard stripes kept on purpose.
+  on purpose (read from metres away). Test-mode hazard stripes kept on purpose. Owner tried a Gemini redesign and
+  preferred this one (Gemini version left on unpushed local branch only; brief pack: GEMINI-BRIEF).
 
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 7 tests).
@@ -80,6 +82,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Box numbers are matched as text (`boxKey`): numbers are boxes, words in a box column are extras ("Beef").
   "Spare" rows = spare boxes, counted separately (owner: box numbers unique; spares shown separately).
 - Pickup shows customer name on every card (owner: name matters for Beef etc.); extras in purple.
+- Pickup main area shows 3 cars (owner, 19 Dec), card base font 19px, offset right (`margin-left: (100% - w) * .75`).
 - Queue is strictly first-in order; any of the top three can be marked loaded. No reordering (so no drag UI needed).
 - Ownership handover by in-app offer + accept (owner's request: he tests/admins, then hands to the real owner,
   repeatable). Chosen over a code/link/email: nothing secret to leak or forward; identity = Google sign-in.

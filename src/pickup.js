@@ -1,4 +1,5 @@
-// Pickup screen (iPad, landscape): front car big at the top, next two below, the full queue down the right.
+// Pickup screen (iPad, landscape): front car big at the top, next two below (3 on the main area, off-centre to the
+// right), the full queue as small cards down the right.
 // Border colour = how long the car has waited: blue idle (no cars), green < greenMins, amber < amberMins, red after.
 // Pings when a new car is sent. "Loaded ✓" logs it and the queue moves up. Undo for mistakes.
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate } from './ui.js';
@@ -16,10 +17,10 @@ export function pickupView(ctx) {
   const level = (o) => { const m = age(o) / 60; return m < green ? 'green' : m < amber ? 'amber' : 'red'; };
 
   // Perspective queue: each place back is smaller and narrower, like looking down a lane of cars.
-  const SHOW = 5, SHRINK = 0.78;
+  const SHOW = 3, SHRINK = 0.78;
   function card(o, i) {
     const extras = o.extras || [], sc = SHRINK ** i;
-    return h('div.pcard', { dataset: { id: o.id }, style: `--s:${sc.toFixed(3)};--w:${(100 - i * 9).toFixed(0)}%;z-index:${SHOW - i}` },
+    return h('div.pcard', { dataset: { id: o.id }, style: `--s:${sc.toFixed(3)};--w:${(100 - i * 12).toFixed(0)}%;z-index:${SHOW - i}` },
       h('div.pmain',
         h('div.phead', h('span.pos', i === 0 ? 'NOW' : `#${i + 1}`), h('span.preg', o.reg)),
         h('div.pboxes',
@@ -40,9 +41,11 @@ export function pickupView(ctx) {
       : [h('div.empty', h('div.big-icon', icon('box')), h('p', 'No cars waiting'), h('p.small', 'New cars appear here with a ping'))]));
     side.replaceChildren(...[h('h2', 'Queue'),
       ...(queue.length ? queue.map((o, i) => h('div.qrow' + (i < SHOW ? '.top' : ''), { dataset: { id: o.id } },
-        h('span.qpos', i + 1), h('b.qreg', o.reg),
-        h('span.qitems', [...(o.boxes || []), ...(o.spareBoxes || []), ...(o.extras || [])].join(', ')),
-        h('span.qage', ''))) : [h('p.hint', 'Empty')]),
+        h('div.qline', h('span.qpos', i + 1), h('b.qreg', o.reg), h('span.qage', '')),
+        h('div.qitems',
+          (o.boxes || []).map((b) => h('span.chip.box', b)),
+          (o.spareBoxes || []).map((b) => h('span.chip.box.spare', b)),
+          (o.extras || []).map((e) => h('span.chip.extra', e))))) : [h('p.hint', 'Empty')]),
       recentDone.length ? h('div.recent', h('h2', 'Just loaded'), recentDone.slice(0, 5).map((r) => h('div.qrow.doneRow',
         h('b.qreg', r.reg), h('span.qitems', fmtTime(r.at)), h('button.sm.ghost', { onclick: () => undo(r) }, 'Undo')))) : null].filter(Boolean));
     tick();

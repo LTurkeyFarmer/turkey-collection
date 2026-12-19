@@ -8,6 +8,7 @@
   --bg:#f4f6f8; --card:#fff; --raised:#eceff3; --ink:#17222d; --text2:#4b5866; --muted:#66727f;
   --line:rgba(23,34,45,.11); --line-strong:rgba(23,34,45,.2);
   --ok:#2f7a4b; --idle:#2f6fb5; --green:#2e8b4e; --amber:#c98210; --amber-ink:#8f5c06; --red:#b8362a;
+  --green-bg:#e7f4eb; --amber-bg:#fcf0d9; --red-bg:#f9e4e1; /* light shades of the wait colours, for pickup card fills */
   --extra:#7a4a9e; --extra-bg:#f1e8f7;
   --kraft:#ecdfc4; --kraft-ink:#3b2f1e; --kraft-line:rgba(59,47,30,.22);
   --ease:cubic-bezier(.22,1,.36,1);
@@ -107,12 +108,14 @@ body[data-view=pickup] { overflow:hidden; }
 .pickup header.top { padding:0 0 8px; }
 .qcount { font-weight:600; } .clock { font-weight:600; font-variant-numeric:tabular-nums; color:var(--muted); }
 .board { flex:1; display:grid; grid-template-columns:minmax(0, 2.3fr) minmax(220px, 1fr); gap:14px; min-height:0; }
-.slots { display:flex; flex-direction:column; align-items:center; gap:8px; min-height:0; overflow:hidden; perspective:1200px; }
-/* --s = scale for this place in the queue (1, .78, .61, .47, .37); --w = width. Everything inside uses em so it all scales. */
-.pcard { width:var(--w); flex:var(--s) 1 0; min-height:0; font-size:calc(17px * var(--s)); background:#fff; border-radius:calc(18px * var(--s));
+.slots { display:flex; flex-direction:column; align-items:flex-start; gap:10px; min-height:0; overflow:hidden; }
+/* --s = scale for this place in the queue (1, .78, .61); --w = width. Everything inside uses em so it all scales.
+   Cards behind the front one sit off-centre to the right: 75% of the spare width goes on the left. */
+.pcard { width:var(--w); margin-left:calc((100% - var(--w)) * .75); flex:var(--s) 1 0; min-height:0; font-size:calc(19px * var(--s)); background:var(--green-bg); border-radius:calc(18px * var(--s));
   border:calc(7px * var(--s) + 2px) solid var(--green); padding:.5em .9em; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:.3em 1em; overflow:hidden;
   box-shadow:0 1px 2px rgba(0,0,0,.06); position:relative; transition:border-color .3s var(--ease); }
-.pcard.amber { border-color:var(--amber); } .pcard.red { border-color:var(--red); } .pcard.green { border-color:var(--green); }
+.pcard.amber { border-color:var(--amber); background:var(--amber-bg); } .pcard.red { border-color:var(--red); background:var(--red-bg); } .pcard.green { border-color:var(--green); background:var(--green-bg); }
+.pcard .small { color:var(--text2); }
 .phead { display:flex; align-items:center; gap:.8em; }
 .pos { background:var(--ink); color:#fff; border-radius:.35em; padding:.1em .5em; font-weight:700; font-size:.95em; }
 .preg { font-weight:800; letter-spacing:.12em; font-size:2.4em; line-height:1; }
@@ -135,16 +138,23 @@ button.loaded:hover { background:#276640; }
 .empty { flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--muted); font-size:1.4em; background:#fff; border:1px solid var(--line); border-radius:var(--r-panel); }
 .empty p { margin:.2em 0; }
 aside.queue { background:#fff; border:1px solid var(--line); border-radius:var(--r-panel); padding:12px; overflow-y:auto; }
-.qrow { display:grid; grid-template-columns:2em auto 1fr auto; gap:8px; align-items:center; padding:8px 6px; border-left:4px solid var(--green); border-bottom:1px solid var(--line); }
-.qrow.amber { border-left-color:var(--amber); } .qrow.red { border-left-color:var(--red); }
-.qrow.top { background:#f7f9fa; }
-.qpos { font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; } .qreg { font-weight:700; letter-spacing:.08em; font-size:1.1em; }
-.qitems { color:var(--text2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.qrow { background:var(--green-bg); border:2px solid var(--green); border-radius:var(--r-ctl); padding:8px 10px; margin-bottom:8px; transition:border-color .3s var(--ease); }
+.qrow.amber { border-color:var(--amber); background:var(--amber-bg); } .qrow.red { border-color:var(--red); background:var(--red-bg); }
+.qline { display:flex; align-items:center; gap:8px; }
+.qpos { font-weight:600; color:var(--text2); font-variant-numeric:tabular-nums; min-width:1.2em; }
+.qreg { flex:1; font-weight:700; letter-spacing:.08em; font-size:1.1em; }
 .qage { font-variant-numeric:tabular-nums; font-weight:600; }
-.recent { margin-top:1em; } .doneRow { grid-template-columns:auto 1fr auto; border-left-color:var(--line-strong); opacity:.8; }
-.undobar { position:fixed; left:50%; bottom:28px; transform:translate(-50%, 12px); opacity:0; visibility:hidden; background:var(--ink); color:#fff; border-radius:var(--r-card); padding:8px 8px 8px 18px; display:flex; gap:14px; align-items:center; font-size:1.2em;
+.qrow.amber .qage { color:var(--amber-ink); } .qrow.red .qage { color:var(--red); } .qrow.green .qage { color:var(--green); }
+.qitems { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.qitems .chip { font-size:.85em; }
+.chip.box.spare { background:#f6ecd9; box-shadow:inset 0 0 0 1px var(--kraft-ink); }
+.recent { margin-top:1em; }
+.qrow.doneRow { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); opacity:.85; }
+.qrow.doneRow .qreg { flex:none; } .qrow.doneRow .qitems { flex:1; margin:0; color:var(--muted); }
+/* Bottom-left: the cards sit off-centre to the right, so this corner is free and never covers a Loaded button. */
+.undobar { position:fixed; left:32px; bottom:28px; transform:translateY(12px); opacity:0; visibility:hidden; background:var(--ink); color:#fff; border-radius:var(--r-card); padding:8px 8px 8px 18px; display:flex; gap:14px; align-items:center; font-size:1.2em;
   transition:opacity .2s var(--ease), transform .2s var(--ease), visibility .2s; z-index:20; }
-.undobar.show { transform:translate(-50%, 0); opacity:1; visibility:visible; }
+.undobar.show { transform:translateY(0); opacity:1; visibility:visible; }
 .undobar button { background:#fff; color:var(--ink); }
 .undobar button:hover { background:var(--raised); }
 .overlay { position:fixed; inset:0; background:rgba(244,246,248,.96); z-index:30; }
