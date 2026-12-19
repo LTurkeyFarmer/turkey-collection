@@ -56,10 +56,19 @@ If it says **"unauthorized domain"**: redo step 3.
    Share → **Add to Home Screen**, then on the day open it and tap **Start** (turns on the ping and keeps the
    screen awake). Turn the iPad's silent switch / volume up.
 
-## Before the real day
-1. Test with real phones: check in a few made-up cars, load them on the iPad.
-2. Admin → **Log** → Download (if you want to keep the test), then Admin → **Settings** → **Clear all check-ins**.
-3. Re-upload the final customer spreadsheet if it changed.
+## Test mode (every year)
+The app starts in **TEST MODE** (striped banner on every screen). Everything works normally, but check-ins are
+marked as test and the dashboard only shows test data.
+1. Rehearse with real phones and the iPad: check in made-up cars, load them on the iPad.
+2. Re-upload the final customer spreadsheet if it changed.
+3. Admin → **Settings** → **Finish testing** → type DELETE. Test check-ins are deleted; real ones (and past years)
+   are never touched. From now on everything is recorded for real.
+4. Next year: Admin → Settings → **Turn test mode on**, upload the new list, rehearse, Finish testing.
+
+## Comparing years
+Admin → **Years**: each year's pickup days side by side (Day 1 = first date with check-ins, Day 2 = second — the
+dates can move). Busiest 15 minutes, first/last car, average wait, and a chart per day on the same scale.
+If a year was run on WhatsApp instead: Admin → **WhatsApp import** → upload the export → **Save as history**.
 
 ## Try it with no setup at all
 https://lturkeyfarmer.github.io/turkey-collection/?demo — runs entirely in one browser with made-up customers.

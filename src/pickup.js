@@ -15,27 +15,31 @@ export function pickupView(ctx) {
   const age = (o) => (Date.now() - (asDate(o.checkinAt)?.getTime() || Date.now())) / 1000;
   const level = (o) => { const m = age(o) / 60; return m < green ? 'green' : m < amber ? 'amber' : 'red'; };
 
-  function card(o, size, pos) {
-    const extras = o.extras || [];
-    return h(`div.pcard.sz-${size}`, { dataset: { id: o.id } },
-      h('div.phead', h('span.pos', pos === 1 ? 'NOW' : `#${pos}`), h('span.preg', o.reg), h('span.elapsed', '')),
-      h('div.pboxes',
-        (o.boxes || []).map((b) => h('span.pbox', b)),
-        (o.spareBoxes || []).map((b) => h('span.pbox.spare', b, h('small', 'spare'))),
-        extras.map((e) => h('span.pextra', e))),
-      h('div.pname', extras.length ? h('b', o.customerName || '') : o.customerName || '', o.address && size === 'large' ? h('span.small', ' · ' + o.address) : null),
-      o.note && h('div.pnote', '📝 ', o.note),
-      h('div.pfoot', h('span.small', 'In ' + fmtTime(o.checkinAt)),
-        h('button.loaded', { onclick: (e) => done(o, e.currentTarget) }, size === 'small' ? '✓' : 'Loaded ✓')));
+  // Perspective queue: each place back is smaller and narrower, like looking down a lane of cars.
+  const SHOW = 5, SHRINK = 0.78;
+  function card(o, i) {
+    const extras = o.extras || [], sc = SHRINK ** i;
+    return h('div.pcard', { dataset: { id: o.id }, style: `--s:${sc.toFixed(3)};--w:${(100 - i * 9).toFixed(0)}%;z-index:${SHOW - i}` },
+      h('div.pmain',
+        h('div.phead', h('span.pos', i === 0 ? 'NOW' : `#${i + 1}`), h('span.preg', o.reg)),
+        h('div.pboxes',
+          (o.boxes || []).map((b) => h('span.pbox', b)),
+          (o.spareBoxes || []).map((b) => h('span.pbox.spare', b, h('small', 'spare'))),
+          extras.map((e) => h('span.pextra', e))),
+        i < 3 && h('div.pname', extras.length ? h('b', o.customerName || '') : o.customerName || '', o.address && i === 0 ? h('span.small', ' · ' + o.address) : null),
+        i < 2 && o.note && h('div.pnote', '📝 ', o.note)),
+      // Right column: timer + Loaded button, always visible however small the card.
+      h('div.pside', h('span.elapsed', ''), i < 2 && h('span.small', 'In ' + fmtTime(o.checkinAt)),
+        h('button.loaded', { onclick: (e) => done(o, e.currentTarget) }, i < 2 ? 'Loaded ✓' : '✓')));
   }
 
   function render() {
     countEl.textContent = queue.length ? `${queue.length} waiting` : 'No cars waiting';
     main.replaceChildren(...(queue.length
-      ? [card(queue[0], 'large', 1), queue[1] && card(queue[1], 'medium', 2), queue[2] && card(queue[2], 'small', 3)]
+      ? [...queue.slice(0, SHOW).map((o, i) => card(o, i)), queue.length > SHOW ? h('div.more-cars', `+${queue.length - SHOW} more`) : null].filter(Boolean)
       : [h('div.idle', h('div.big-emoji', '🦃'), h('p', 'No cars waiting'), h('p.small', 'New cars appear here with a ping.'))]));
     side.replaceChildren(...[h('h2', 'Queue'),
-      ...(queue.length ? queue.map((o, i) => h('div.qrow' + (i < 3 ? '.top' : ''), { dataset: { id: o.id } },
+      ...(queue.length ? queue.map((o, i) => h('div.qrow' + (i < SHOW ? '.top' : ''), { dataset: { id: o.id } },
         h('span.qpos', i + 1), h('b.qreg', o.reg),
         h('span.qitems', [...(o.boxes || []), ...(o.spareBoxes || []), ...(o.extras || [])].join(', ')),
         h('span.qage', ''))) : [h('p.hint', 'Empty')]),

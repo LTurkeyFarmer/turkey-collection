@@ -15,7 +15,7 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await setDoc(doc(db, 'settings/app'), { ownerUid: 'boss', greenMins: 3, amberMins: 5 });
+    await setDoc(doc(db, 'settings/app'), { ownerUid: 'boss', greenMins: 3, amberMins: 5, testMode: true });
     await setDoc(doc(db, 'staff/adm'), { name: 'A', role: 'admin' });
     await setDoc(doc(db, 'staff/chk'), { name: 'C', role: 'checkin' });
     await setDoc(doc(db, 'staff/pik'), { name: 'P', role: 'pickup' });
@@ -28,7 +28,7 @@ beforeEach(async () => {
 const as = (uid) => env.authenticatedContext(uid).firestore();
 const anon = () => env.unauthenticatedContext().firestore();
 const order = (uid, extra = {}) => ({
-  reg: 'ATC', customerId: 'r2', customerName: 'D S', address: '', boxes: ['127'], spareBoxes: [], extras: [], note: '',
+  season: 2026, test: true, reg: 'ATC', customerId: 'r2', customerName: 'D S', address: '', boxes: ['127'], spareBoxes: [], extras: [], note: '',
   status: 'queued', checkinAt: serverTimestamp(), checkinBy: uid, checkinName: 'C', ...extra,
 });
 
@@ -96,7 +96,7 @@ test('staff: only admins let people in; requests are private', async () => {
 
 test('settings can be claimed only once', async () => {
   await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'settings/app')));
-  await assertSucceeds(setDoc(doc(as('u1'), 'settings/app'), { ownerUid: 'u1', ownerName: 'U', claimedAt: serverTimestamp(), greenMins: 3, amberMins: 5 }));
+  await assertSucceeds(setDoc(doc(as('u1'), 'settings/app'), { ownerUid: 'u1', ownerName: 'U', claimedAt: serverTimestamp(), greenMins: 3, amberMins: 5, testMode: true }));
   await assertFails(setDoc(doc(as('u2'), 'settings/app'), { ownerUid: 'u2', claimedAt: serverTimestamp(), greenMins: 3, amberMins: 5 }));
 });
 
@@ -119,4 +119,29 @@ test('ownership offer expires after 7 days', async () => {
   await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'settings/app'),
     { pendingOwnerUid: 'chk', pendingOwnerName: 'C', pendingAt: new Date(Date.now() - 8 * 86400000) }));
   await assertFails(updateDoc(doc(as('chk'), 'settings/app'), { ownerUid: 'chk', ownerName: 'X', previousOwnerUid: 'boss', transferredAt: serverTimestamp(), pendingOwnerUid: null, pendingOwnerName: null, pendingAt: null }));
+});
+
+test('test mode: check-ins must carry the current test flag; admins switch it', async () => {
+  await assertFails(addDoc(collection(as('chk'), 'orders'), order('chk', { test: false })));
+  await assertFails(updateDoc(doc(as('chk'), 'settings/app'), { testMode: false }));
+  await assertSucceeds(updateDoc(doc(as('adm'), 'settings/app'), { testMode: false }));
+  await assertSucceeds(addDoc(collection(as('chk'), 'orders'), order('chk', { test: false })));
+  await assertFails(addDoc(collection(as('chk'), 'orders'), order('chk', { test: true })));
+  await assertFails(addDoc(collection(as('chk'), 'orders'), order('chk', { season: '2026', test: false })));
+});
+
+test('WhatsApp history: admins only, real, past times allowed', async () => {
+  const wa = (uid, extra = {}) => ({ season: 2025, test: false, source: 'whatsapp', status: 'done', reg: 'ATC', customerId: null, customerName: '', address: '',
+    boxes: ['1'], spareBoxes: [], extras: [], note: 'ATC 1', checkinAt: new Date(2025, 11, 21, 10), doneAt: null, checkinBy: uid, checkinName: 'WhatsApp import', ...extra });
+  await assertSucceeds(addDoc(collection(as('adm'), 'orders'), wa('adm')));
+  await assertFails(addDoc(collection(as('chk'), 'orders'), wa('chk')));
+  await assertFails(addDoc(collection(as('adm'), 'orders'), wa('adm', { test: true })));
+  await assertSucceeds(getDocs(query(collection(as('adm'), 'orders'), where('test', '==', false))));
+});
+
+test('seasons: staff read, admins write', async () => {
+  await assertSucceeds(setDoc(doc(as('adm'), 'seasons/2026'), { year: 2026, boxesDue: 600 }));
+  await assertSucceeds(getDoc(doc(as('pik'), 'seasons/2026')));
+  await assertFails(setDoc(doc(as('chk'), 'seasons/2026'), { year: 2026 }));
+  await assertFails(getDoc(doc(as('stranger'), 'seasons/2026')));
 });

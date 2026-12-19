@@ -1,7 +1,8 @@
 // All Firestore reads/writes in one place.
-// Collections: settings/app, staff/{uid}, requests/{uid}, customers/{meta|c0..cN}, orders/{id}. See docs/HANDOVER.md.
+// Collections: settings/app, staff/{uid}, requests/{uid}, customers/{meta|c0..cN}, orders/{id}, seasons/{year}.
+// See docs/HANDOVER.md. Every order carries season (year) and test (made in test mode) so years can be compared.
 import {
-  doc, collection, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField,
+  doc, collection, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp,
 } from 'firebase/firestore';
 import { db } from './fb.js';
 import { docsOf, asDate } from './ui.js';
@@ -10,6 +11,21 @@ const CHUNK = 250; // customers per document (a Firestore document holds at most
 
 export const watchSettings = (cb, err) => onSnapshot(doc(db, 'settings/app'), (s) => cb(s.exists() ? s.data() : null), err);
 export const saveTimings = (greenMins, amberMins) => updateDoc(doc(db, 'settings/app'), { greenMins, amberMins });
+export const season = (d = new Date()) => d.getFullYear();
+export const setTestMode = (on) => updateDoc(doc(db, 'settings/app'), { testMode: !!on });
+/** Finish testing: delete every order made in test mode, then switch test mode off. Real data is never touched. */
+export async function finishTesting() {
+  const n = await deleteWhere(query(collection(db, 'orders'), where('test', '==', true)));
+  await setTestMode(false);
+  return n;
+}
+async function deleteWhere(q) {
+  const all = await getDocs(q);
+  for (let i = 0; i < all.docs.length; i += 400) {
+    const b = writeBatch(db); all.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit();
+  }
+  return all.size;
+}
 
 /* Ownership handover: owner offers to someone already in Staff; they accept within 7 days (enforced by rules). */
 export async function offerOwnership(person, keepMeAsAdmin, user) {
@@ -38,6 +54,13 @@ export function watchCustomers(cb, err) {
 export async function saveCustomers({ customers, spares }, fileName, user) {
   const old = await getDocs(collection(db, 'customers'));
   const batch = writeBatch(db);
+  // Year summary kept for history (the list itself is replaced each year).
+  const extras = {};
+  for (const c of customers) for (const e of c.extras) extras[e] = (extras[e] || 0) + 1;
+  batch.set(doc(db, 'seasons', String(season())), {
+    year: season(), customers: customers.length, boxesDue: customers.reduce((a, c) => a + c.boxes.length, 0),
+    spares: spares.length, extras, fileName: String(fileName || '').slice(0, 200), uploadedAt: serverTimestamp(),
+  });
   const chunks = Math.ceil(customers.length / CHUNK);
   for (let i = 0; i < chunks; i++) batch.set(doc(db, 'customers', 'c' + i), { rows: customers.slice(i * CHUNK, (i + 1) * CHUNK) });
   old.docs.forEach((d) => { if (/^c\d+$/.test(d.id) && +d.id.slice(1) >= chunks) batch.delete(d.ref); });
@@ -49,13 +72,15 @@ export async function saveCustomers({ customers, spares }, fileName, user) {
 }
 
 /** Orders: one per car. status 'queued' (sent to pickup) -> 'done' (loaded) | 'cancelled'. */
-export const watchOrders = (cb, err) => onSnapshot(collection(db, 'orders'), (s) => cb(sortOrders(docsOf(s))), err);
+// This year's orders only (history is loaded on demand by loadHistory).
+export const watchOrders = (cb, err) => onSnapshot(query(collection(db, 'orders'), where('season', '==', season())), (s) => cb(sortOrders(docsOf(s))), err);
 export const watchQueue = (cb, err) => onSnapshot(query(collection(db, 'orders'), where('status', '==', 'queued')), (s) => cb(sortOrders(docsOf(s))), err);
 const t = (o) => asDate(o.checkinAt)?.getTime() || 0;
 export const sortOrders = (list) => list.sort((a, b) => t(a) - t(b) || a.id.localeCompare(b.id));
 
-export function createOrder(o, user) {
+export function createOrder(o, user, testMode) {
   return addDoc(collection(db, 'orders'), {
+    season: season(), test: !!testMode,
     reg: o.reg, customerId: o.customerId || null, customerName: o.customerName || '', address: o.address || '',
     boxes: o.boxes, spareBoxes: o.spareBoxes, extras: o.extras, note: o.note || '',
     status: 'queued', checkinAt: serverTimestamp(), checkinBy: user.uid, checkinName: (user.displayName || '').slice(0, 100),
@@ -67,14 +92,33 @@ export const completeOrder = (id, user) => updateDoc(doc(db, 'orders', id), {
 export const undoComplete = (id) => updateDoc(doc(db, 'orders', id), { status: 'queued', doneAt: null, doneBy: null, doneName: null });
 export const cancelOrder = (id, user) => updateDoc(doc(db, 'orders', id), { status: 'cancelled', cancelledAt: serverTimestamp(), cancelledBy: user.uid });
 export const restoreOrder = (id) => updateDoc(doc(db, 'orders', id), { status: 'queued', cancelledAt: deleteField(), cancelledBy: deleteField() });
-export async function deleteAllOrders() {
-  const all = await getDocs(collection(db, 'orders'));
-  for (let i = 0; i < all.docs.length; i += 400) {
+/** All real (non-test) orders of every year + year summaries, for the Years tab. Read once, not live. */
+export async function loadHistory() {
+  const [o, se] = await Promise.all([getDocs(query(collection(db, 'orders'), where('test', '==', false))), getDocs(collection(db, 'seasons'))]);
+  return { orders: sortOrders(docsOf(o)), seasons: Object.fromEntries(se.docs.map((d) => [d.id, d.data()])) };
+}
+/** Save a WhatsApp export as that year's history (replaces an earlier import for the same year). */
+export async function saveWhatsAppHistory(pickups, customers, user) {
+  const years = [...new Set(pickups.map((p) => p.at.getFullYear()))];
+  const old = await getDocs(query(collection(db, 'orders'), where('source', '==', 'whatsapp')));
+  const gone = old.docs.filter((d) => years.includes(d.data().season));
+  for (let i = 0; i < gone.length; i += 400) { const b = writeBatch(db); gone.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+  const name = (id) => { const c = customers.find((x) => x.id === id); return c ? [c.first, c.surname].filter(Boolean).join(' ') : ''; };
+  for (let i = 0; i < pickups.length; i += 400) {
     const b = writeBatch(db);
-    all.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+    for (const p of pickups.slice(i, i + 400)) {
+      b.set(doc(collection(db, 'orders')), {
+        season: p.at.getFullYear(), test: false, source: 'whatsapp', status: 'done',
+        reg: (p.reg || '?').slice(0, 12), customerId: p.customerIds[0] || null,
+        customerName: p.customerIds.map(name).join(' & ').slice(0, 200), address: '',
+        boxes: p.boxes.slice(0, 30), spareBoxes: p.spareBoxes.slice(0, 30), extras: p.extras.map((e) => e.item).slice(0, 10),
+        note: p.text.slice(0, 300), checkinAt: Timestamp.fromDate(p.at), doneAt: null,
+        checkinBy: user.uid, checkinName: 'WhatsApp import',
+      });
+    }
     await b.commit();
   }
-  return all.size;
+  return { saved: pickups.length, replaced: gone.length, years };
 }
 
 /** Order -> the shape computeStats() uses (same as a WhatsApp pickup). */

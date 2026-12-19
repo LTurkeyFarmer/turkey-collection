@@ -6,17 +6,22 @@ data model, spec), `docs/SETUP.md` (owner's one-off Firebase/GitHub setup), `doc
 ## What it is
 Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mostly 1 per customer). Replaces the
 WhatsApp group between the gate and the pickup team:
-**Check-in** (phone at the gate): type vehicle marker (last 3 of reg, or BIKE/WALK) → search surname (first name /
-address / box no. for duplicates) → boxes + extras (Beef, Lamb…) pre-ticked from the customer list → add spare or
-other box numbers → **Send to pickup**.
-**Pickup** (iPad, landscape): front car big ("NOW"), next two smaller below, full queue down the right. Pings on a
-new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
+**Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…) → Enter →
+surname (first name / address / box no. for duplicates) → Enter picks a single match → boxes + extras (Beef, Lamb…)
+come from the sheet already ticked → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+**Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
+(scale 0.78ⁿ, up to 5 shown, `--s`/`--w` CSS vars, all sizes in em), full queue down the right. Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
 and the queue moves up; **Undo** bar for mistakes.
 **Admin** (Google sign-in; owner = first to claim): live dashboard (boxes due / collected / at pickup / remaining,
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV), Log
-(fix any car), Customers (upload .xlsx/.csv), WhatsApp import (fallback), Staff (let in + role), Settings.
+(fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
+WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
-uploaded in Admin → WhatsApp import gives the same dashboard from the customer list. Nothing saved.
+uploaded in Admin → WhatsApp import gives the same dashboard; "Save as history" stores it as that year's real data.
+**Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
+orders; "Finish testing" deletes `test == true` orders and turns it off. Turn on again each year to rehearse.
+**Years**: every order carries `season` (year). Pickup days = distinct check-in dates within a year, in order (Day 1,
+Day 2…), because the dates move each year. `seasons/{year}` keeps boxes due / customers from that year's upload.
 
 ## Stack (copied from Farm Jobs, `LTurkeyFarmer/todolist`)
 - Static site, vanilla JS modules bundled with esbuild (`build.mjs`, code-split) → `dist/` → **GitHub Pages**:
@@ -39,7 +44,8 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
   download blocked) — runs in GitHub Actions on every push (9 rule tests passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
   (2 tabs: phone + iPad + admin, sample xlsx upload, sample WhatsApp zip) and saves screenshots. In Claude's
-  workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 13 checks pass (Dec 2026).
+  workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 18 checks pass (19 Dec 2026),
+  incl. test mode finish and Years. Demo seeds two made-up past years of history.
 - Deploy: push to `main` → Action runs unit + rule tests, builds, publishes Pages. Version hash + `version.json`
   self-reload (5 min / on open).
 - Rules are NOT deployed by CI: after changing `firestore.rules`, the owner pastes it into Firebase console →
@@ -69,12 +75,15 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 - Ownership handover by in-app offer + accept (owner's request: he tests/admins, then hands to the real owner,
   repeatable). Chosen over a code/link/email: nothing secret to leak or forward; identity = Google sign-in.
   Recovery if the owner is lost: edit `settings/app.ownerUid` in the Firebase console (docs/SETUP.md).
-- No "test mode" like Farm Jobs; instead Admin → Settings → Clear all check-ins (type DELETE).
+- Test mode is a reversible switch (unlike Farm Jobs' one-way one) because the owner rehearses every year; finishing
+  only ever deletes `test == true` orders, so real data and history are safe. (Replaced "Clear all check-ins".)
+- Day 1/Day 2 derived from dates, not configured, so nobody has to set anything on the day.
+- Live listeners read this year only (`season == year`); Years tab reads all real orders once (`test == false`).
 - Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
 
 ## Open items
-- `firestore.rules` changed 19 Dec (ownership handover) — owner must re-publish rules in the console if they
-  published the earlier version.
+- `firestore.rules` changed again 19 Dec (handover, test mode, seasons, WhatsApp history) — owner must publish the
+  latest `firestore.rules` in the console (Firestore → Rules) before using the app.
 - GitHub Pages is on and the site is live with the full config (deploy verified 19 Dec, version b65cba23b5).
   Next: owner signs in with the farm account → "I'm the owner" → uploads the customer list → real-device test.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).

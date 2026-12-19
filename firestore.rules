@@ -19,15 +19,17 @@ service cloud.firestore {
     function isStaff() { return isOwner() || (signedIn() && staffRole() in ['admin', 'checkin', 'pickup']); }
     function can(role) { return isAdmin() || (signedIn() && staffRole() == role); }
     function okMins(v) { return v is int && v >= 1 && v <= 60; }
+    function testMode() { return get(/databases/$(db)/documents/settings/app).data.get('testMode', false); }
 
     match /settings/app {
       allow read: if signedIn();
       allow create: if signedIn() && !claimed()
-        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'claimedAt', 'greenMins', 'amberMins'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'claimedAt', 'greenMins', 'amberMins', 'testMode'])
         && request.resource.data.ownerUid == request.auth.uid;
-      // Admins: colour timings only.
+      // Admins: colour timings and test mode only.
       allow update: if (isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['greenMins', 'amberMins'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['greenMins', 'amberMins', 'testMode'])
+          && request.resource.data.get('testMode', false) is bool
           && okMins(request.resource.data.greenMins) && okMins(request.resource.data.amberMins)
           && request.resource.data.amberMins > request.resource.data.greenMins)
         // Ownership handover, step 1: the owner offers it to someone already let in as staff (or cancels).
@@ -73,13 +75,22 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // One summary per year (boxes due etc.), written when the customer list is uploaded. Kept for history.
+    match /seasons/{year} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
     match /orders/{id} {
       allow read: if isStaff();
       allow delete: if isAdmin();
       // Check-in sends a car to the pickup queue.
-      allow create: if can('checkin')
-        && request.resource.data.keys().hasOnly(['reg', 'customerId', 'customerName', 'address', 'boxes', 'spareBoxes',
+      // Every check-in is stamped with this year and whether test mode is on (so test data can be wiped, real kept).
+      allow create: if (can('checkin')
+        && request.resource.data.keys().hasOnly(['season', 'test', 'reg', 'customerId', 'customerName', 'address', 'boxes', 'spareBoxes',
              'extras', 'note', 'status', 'checkinAt', 'checkinBy', 'checkinName'])
+        && request.resource.data.season is int
+        && request.resource.data.test == testMode()
         && request.resource.data.status == 'queued'
         && request.resource.data.checkinBy == request.auth.uid
         && request.resource.data.checkinAt == request.time
@@ -88,7 +99,11 @@ service cloud.firestore {
         && request.resource.data.spareBoxes is list && request.resource.data.spareBoxes.size() <= 30
         && request.resource.data.extras is list && request.resource.data.extras.size() <= 10
         && request.resource.data.customerName is string && request.resource.data.customerName.size() <= 200
-        && request.resource.data.note is string && request.resource.data.note.size() <= 300;
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300)
+        // Admin: save a WhatsApp chat export as history (real, already collected, at the times in the chat).
+        || (isAdmin() && request.resource.data.source == 'whatsapp' && request.resource.data.status == 'done'
+            && request.resource.data.test == false && request.resource.data.season is int
+            && request.resource.data.checkinAt is timestamp && request.resource.data.checkinBy == request.auth.uid);
       allow update: if isAdmin()
         // Pickup: mark loaded...
         || (can('pickup') && resource.data.status == 'queued' && request.resource.data.status == 'done'

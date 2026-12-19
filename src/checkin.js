@@ -1,17 +1,22 @@
 // Check-in page (phone or tablet at the gate): vehicle marker -> find customer -> tick boxes -> Send to pickup.
 import { h, mount, toast, fmtTime } from './ui.js';
-import { watchCustomers, watchOrders, createOrder, cancelOrder, restoreOrder } from './data.js';
+import { watchCustomers, watchOrders, watchSettings, createOrder, cancelOrder, restoreOrder } from './data.js';
 import { searchCustomers, fullName, boxKey, isNumberBox, niceExtra } from './parse.js';
 import { topbar } from './chrome.js';
 
 export function checkinView(ctx) {
-  let customers = [], spares = [], orders = [], sel = null, manual = false, sending = false;
+  let customers = [], spares = [], orders = [], sel = null, manual = false, sending = false, testMode = false, showNote = false;
   const st = { reg: '', q: '', boxes: new Set(), extras: new Set(), added: [], note: '', manualName: '' };
 
-  const regIn = h('input.reg', { placeholder: 'e.g. ATC', maxLength: 12, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false,
-    oninput: () => { st.reg = regIn.value.toUpperCase().trim(); regIn.value = regIn.value.toUpperCase(); renderSend(); } });
-  const qIn = h('input', { type: 'search', placeholder: 'Surname (or first name, address, box no.)', autocomplete: 'off', spellcheck: false,
-    oninput: () => { st.q = qIn.value; renderResults(); } });
+  // Vehicle marker: usually the last 3 of the reg; anything can be typed (Bike, Walk, Taxi…).
+  const regIn = h('input.reg', { placeholder: 'Reg letters, or Bike / Walk', maxLength: 12, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false, enterKeyHint: 'next',
+    oninput: () => { st.reg = regIn.value.toUpperCase().trim(); regIn.value = regIn.value.toUpperCase(); renderSend(); },
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); (sel ? $send() : qIn).focus(); } } });
+  // Enter with exactly one match picks it; then Enter again sends.
+  const qIn = h('input', { type: 'search', placeholder: 'Surname (or first name, address, box no.)', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go',
+    oninput: () => { st.q = qIn.value; renderResults(); },
+    onkeydown: (e) => { if (e.key === 'Enter') { const f = searchCustomers(customers, st.q); if (f.length === 1) { e.preventDefault(); pick(f[0]); } } } });
+  const $send = () => sendBox.querySelector('button.send') || regIn;
   const results = h('div.results'), picked = h('div.picked'), sendBox = h('div.sendbox'), recent = h('div.list');
   const findCard = h('section.card', h('h2', '2. Customer'), qIn, h('button.link', { onclick: () => { manual = true; sel = null; renderPicked(); } }, 'Not on the list?'), results);
 
@@ -57,6 +62,7 @@ export function checkinView(ctx) {
     st.extras = new Set(custOrders(c).length ? [] : c.extras);
     st.added = [];
     renderPicked(); renderResults();
+    (st.reg ? $send() : regIn).focus();
   }
 
   function addBox(v) {
@@ -81,18 +87,20 @@ export function checkinView(ctx) {
     const toggle = (set, k) => h('button.toggle' + (set.has(k) ? '.on' : ''), { onclick: () => { set.has(k) ? set.delete(k) : set.add(k); renderPicked(); } }, set.has(k) ? '✓ ' : '', k);
     const bs = boxState();
     const addIn = h('input', { placeholder: 'Box no. (spare / extra)', inputMode: 'text', onkeydown: (e) => { if (e.key === 'Enter') { addBox(addIn.value); } } });
-    const noteIn = h('input', { placeholder: 'Note for pickup (optional)', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } });
+    const noteIn = showNote || st.note ? h('input', { placeholder: 'Note for pickup', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } }) : null;
     picked.append(h('section.card.selected',
       h('div.row.space', h('h2', '2. Customer'), h('button.link', { onclick: () => { sel = null; manual = false; renderPicked(); renderResults(); qIn.focus(); } }, 'Change')),
       sel ? [h('div.selname', fullName(sel), statusBadge(sel)), sel.address && h('div.small', sel.address), sel.notes && h('div.note', sel.notes)]
         : h('input', { placeholder: 'Customer name', value: st.manualName, oninput: (e) => { st.manualName = e.target.value; renderSend(); } }),
-      h('h3', '3. Tick what goes in this car'),
+      h('h3', 'Going in this car', h('span.small', ' — tap to untick anything not going')),
       h('div.chips',
         sel?.boxes.map((b) => h('span', toggle(st.boxes, b), bs.get(b) === 'done' ? h('span.small', ' already collected') : bs.get(b) === 'queued' ? h('span.small', ' already at pickup') : null)),
         sel?.extras.map((e) => toggle(st.extras, e)),
         st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, '✕ ', a.extra || a.box, a.spare ? ' (spare)' : ''))),
-      h('div.row', addIn, h('button.sm.ghost', { onclick: () => addBox(addIn.value) }, 'Add')),
-      noteIn));
+      h('details.more', { open: st.added.length > 0 || showNote },
+        h('summary', 'Add a spare / extra box, or a note'),
+        h('div.row', addIn, h('button.sm.ghost', { onclick: () => addBox(addIn.value) }, 'Add')),
+        noteIn || h('button.link', { onclick: () => { showNote = true; renderPicked(); } }, '+ Note for pickup'))));
     renderSend();
   }
 
@@ -120,10 +128,10 @@ export function checkinView(ctx) {
     if (sel && custOrders(sel).length && !confirm(`${fullName(sel)} has already been checked in. Send another car for them?`)) return;
     sending = true; renderSend();
     try {
-      await createOrder({ reg: st.reg, customerId: sel?.id || null, customerName: sel ? fullName(sel) : st.manualName.trim(), address: sel?.address || '', ...it, note: st.note.trim() }, ctx.user);
+      await createOrder({ reg: st.reg, customerId: sel?.id || null, customerName: sel ? fullName(sel) : st.manualName.trim(), address: sel?.address || '', ...it, note: st.note.trim() }, ctx.user, testMode);
       toast(`Sent ${st.reg} to pickup`);
       Object.assign(st, { reg: '', q: '', boxes: new Set(), extras: new Set(), added: [], note: '', manualName: '' });
-      sel = null; manual = false; regIn.value = ''; qIn.value = '';
+      sel = null; manual = false; showNote = false; regIn.value = ''; qIn.value = '';
       renderPicked(); renderResults(); regIn.focus();
     } catch (e) { toast('Not sent: ' + e.message, 5000); } finally { sending = false; renderSend(); }
   }
@@ -142,13 +150,14 @@ export function checkinView(ctx) {
   }
 
   mount(h('div.app.checkin', topbar(ctx, 'Check-in'),
-    h('section.card', h('h2', '1. Vehicle'), regIn, h('div.chips', ['BIKE', 'WALK'].map((x) => h('button.sm.ghost', { onclick: () => { regIn.value = x; st.reg = x; renderSend(); qIn.focus(); } }, x)))),
+    h('section.card', h('h2', '1. Vehicle'), regIn),
     findCard, picked, sendBox,
     h('h2', 'Recent check-ins'), recent));
 
   const offs = [
     watchCustomers((d) => { customers = d.customers; spares = d.spares; renderResults(); }, (e) => toast(e.message)),
     watchOrders((o) => { orders = o; renderRecent(); if (!sel && !manual) renderResults(); }, (e) => toast(e.message)),
+    watchSettings((x) => { testMode = !!x?.testMode; }),
   ];
   regIn.focus();
   return () => offs.forEach((f) => f());

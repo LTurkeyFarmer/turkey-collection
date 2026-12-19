@@ -68,3 +68,86 @@ function notCollected(s) {
       h('tbody', rows.map((c) => h('tr', h('td', fullName(c)), h('td', c.address), h('td', [...c.boxes, ...c.extras].join(', ')), h('td', c.part ? 'part' : ''))))));
   return details;
 }
+
+/* ------------------------------------------------------------------ Years: compare pickup days across years */
+// Pickup days are found from the check-in dates themselves: within a year, the 1st date with check-ins is Day 1,
+// the 2nd is Day 2 (dates move each year; the days don't). Times are compared by time of day.
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const SLOT = 15;
+const minsOf = (d) => d.getHours() * 60 + d.getMinutes();
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+export function groupDays(orders) {
+  const years = new Map();
+  for (const o of orders) {
+    if (o.status === 'cancelled') continue;
+    const at = o.checkinAt?.toDate ? o.checkinAt.toDate() : o.checkinAt ? new Date(o.checkinAt) : null;
+    if (!at) continue;
+    const y = o.season || at.getFullYear();
+    if (!years.has(y)) years.set(y, new Map());
+    const days = years.get(y), k = dayKey(at);
+    if (!days.has(k)) days.set(k, []);
+    days.get(k).push({ ...o, at, doneAtD: o.doneAt?.toDate ? o.doneAt.toDate() : o.doneAt ? new Date(o.doneAt) : null });
+  }
+  const out = [];
+  for (const [year, days] of [...years].sort((a, b) => a[0] - b[0])) {
+    const list = [...days].sort((a, b) => a[0].localeCompare(b[0])).map(([k, os], i) => {
+      const slots = new Map();
+      for (const o of os) { const m = Math.floor(minsOf(o.at) / SLOT) * SLOT; slots.set(m, (slots.get(m) || 0) + 1); }
+      const peak = [...slots].sort((a, b) => b[1] - a[1])[0];
+      const waits = os.filter((o) => o.doneAtD).map((o) => (o.doneAtD - o.at) / 1000);
+      const times = os.map((o) => o.at).sort((a, b) => a - b);
+      return { day: i + 1, date: os[0].at, cars: os.length, boxes: os.reduce((a, o) => a + (o.boxes || []).length + (o.spareBoxes || []).length, 0),
+        first: times[0], last: times[times.length - 1], slots, peak: peak ? { at: peak[0], cars: peak[1] } : null,
+        avgWait: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
+        source: os.some((o) => o.source === 'whatsapp') ? 'WhatsApp' : 'App' };
+    });
+    out.push({ year, days: list });
+  }
+  return out;
+}
+
+export function yearsView({ orders, seasons }) {
+  const years = groupDays(orders);
+  if (!years.length) return h('p.hint', 'No real pickups saved yet. Each year\'s check-ins (outside test mode), or a saved WhatsApp import, appear here.');
+  const all = years.flatMap((y) => y.days);
+  const lo = Math.min(...all.map((d) => Math.floor(minsOf(d.first) / 60) * 60)), hi = Math.max(...all.map((d) => Math.ceil((minsOf(d.last) + 1) / 60) * 60));
+  const ymax = Math.max(1, ...all.flatMap((d) => [...d.slots.values()]));
+  const dayNums = [...new Set(all.map((d) => d.day))].sort();
+  return h('div.years',
+    h('table.tbl', h('thead', h('tr', ['Year', 'Day', 'Date', 'Cars', 'Boxes', 'First–last', `Busiest ${SLOT} min`, 'Avg wait', 'From'].map((x) => h('th', x)))),
+      h('tbody', years.flatMap((y) => y.days.map((d, i) => h('tr',
+        h('td', i === 0 ? h('b', y.year) : ''), h('td', `Day ${d.day}`),
+        h('td', d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })),
+        h('td', d.cars), h('td', d.boxes), h('td', `${fmtTime(d.first)}–${fmtTime(d.last)}`),
+        h('td', d.peak ? `${hhmm(d.peak.at)} (${d.peak.cars})` : '–'), h('td', fmtDur(d.avgWait)), h('td', d.source)))))),
+    h('div.tiles', years.map((y) => {
+      const s = seasons?.[y.year];
+      const got = y.days.reduce((a, d) => a + d.boxes, 0);
+      return h('div.tile', h('div.tlabel', y.year), h('div.tvalue', got), h('div.tsub', s?.boxesDue ? `of ${s.boxesDue} boxes due · ${plural(s.customers, 'customer')}` : 'boxes collected'));
+    })),
+    h('p.small', `Cars checked in per ${SLOT} minutes, by time of day. Same scale on every chart so days and years compare directly.`),
+    dayNums.map((n) => h('div.daygroup', h('h3', `Day ${n}`),
+      years.filter((y) => y.days[n - 1]).map((y) => { const d = y.days[n - 1];
+        return h('div.daychart', h('div.dclabel', h('b', y.year), h('span.small', ' ' + d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))),
+          timeChart(d.slots, lo, hi, ymax)); }))));
+}
+
+function timeChart(slots, lo, hi, ymax) {
+  const n = (hi - lo) / SLOT, W = Math.max(480, n * 26), H = 110, pad = { l: 26, b: 20, t: 6 };
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart small', preserveAspectRatio: 'xMinYMid meet', role: 'img', 'aria-label': 'Cars per time slot' });
+  const bw = (W - pad.l) / n, y = (v) => H - pad.b - (v / ymax) * (H - pad.b - pad.t);
+  for (const v of [0, ymax]) { svg.append(el('line', { x1: pad.l, x2: W, y1: y(v), y2: y(v), class: 'grid' })); svg.append(el('text', { x: pad.l - 5, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v)); }
+  for (let m = lo, i = 0; m < hi; m += SLOT, i++) {
+    const v = slots.get(m) || 0, w = Math.max(3, bw - 2), x = pad.l + i * bw + 1, top = y(v);
+    const g = el('g', { class: 'barg' });
+    g.append(el('rect', { x, y: pad.t, width: w, height: H - pad.b - pad.t, class: 'hit' }));
+    if (v) g.append(el('path', { d: `M${x},${H - pad.b} V${Math.min(top + 3, H - pad.b)} a3,3 0 0 1 3,-3 h${Math.max(0, w - 6)} a3,3 0 0 1 3,3 V${H - pad.b} Z`, class: 'bar' }));
+    g.append(el('title', {}, `${hhmm(m)}: ${v} car${v === 1 ? '' : 's'}`));
+    svg.append(g);
+    if (m % 60 === 0) svg.append(el('text', { x, y: H - 5, class: 'axis' }, hhmm(m)));
+  }
+  return h('div.chartwrap', svg);
+}

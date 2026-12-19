@@ -13,13 +13,14 @@
 | Data lives in | Firestore (europe-west2, London): customer list (names, addresses, box numbers), check-in log (vehicle marker, customer, times, staff display names) |
 
 ## Data model
-- `settings/app`: `ownerUid`, `ownerName`, `claimedAt`, `greenMins` (3), `amberMins` (5); handover: `pendingOwnerUid`,
+- `settings/app`: `ownerUid`, `ownerName`, `claimedAt`, `greenMins` (3), `amberMins` (5), `testMode` (bool); handover: `pendingOwnerUid`,
   `pendingOwnerName`, `pendingAt` (offer, 7-day expiry), `previousOwnerUid`, `transferredAt`.
 - `requests/{uid}`: `name`, `at` — people who signed in and want letting in.
 - `staff/{uid}`: `name`, `role` ('admin' | 'checkin' | 'pickup'), `addedAt`.
 - `customers/meta`: `chunks`, `count`, `spares: [{box, weight, row}]`, `fileName`, `uploadedAt`, `uploadedBy`.
 - `customers/c0…cN`: `rows: [{id: 'r<sheet row>', first, surname, address, phone, notes, boxes: ['127'], extras: ['Beef'], weightOrdered, weightBoxed}]`.
-- `orders/{auto}`: `reg`, `customerId`, `customerName`, `address`, `boxes[]`, `spareBoxes[]`, `extras[]`, `note`,
+- `seasons/{year}`: `year`, `customers`, `boxesDue`, `spares`, `extras {Beef: n}`, `fileName`, `uploadedAt` (written on upload).
+- `orders/{auto}`: `season` (year, int), `test` (bool), `source` ('whatsapp' for imported history, else absent), `reg`, `customerId`, `customerName`, `address`, `boxes[]`, `spareBoxes[]`, `extras[]`, `note`,
   `status` ('queued' → 'done' | 'cancelled'), `checkinAt`, `checkinBy`, `checkinName`, `doneAt`, `doneBy`,
   `doneName`, `cancelledAt`, `cancelledBy`.
 

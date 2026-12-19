@@ -1,21 +1,23 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
 import { h, mount, toast, fmtTime, fmtDur, asDate, download, plural } from './ui.js';
 import {
-  demo, resetDemo, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, deleteAllOrders, orderToPickup,
+  demo, resetDemo, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
   completeOrder, undoComplete, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, toCSV, fullName } from './parse.js';
-import { dashboard } from './dashboard.js';
+import { dashboard, yearsView } from './dashboard.js';
 import { topbar } from './chrome.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 
-const TABS = [['dash', 'Dashboard'], ['log', 'Log'], ['customers', 'Customers'], ['whatsapp', 'WhatsApp import'], ['staff', 'Staff'], ['settings', 'Settings']];
+const TABS = [['dash', 'Dashboard'], ['log', 'Log'], ['customers', 'Customers'], ['years', 'Years'], ['whatsapp', 'WhatsApp import'], ['staff', 'Staff'], ['settings', 'Settings']];
 const ROLE_NAMES = { checkin: 'Check-in', pickup: 'Pickup', admin: 'Admin' };
 
 export function adminView(ctx) {
   let tab = sessionStorage.getItem('adminTab') || 'dash';
   let customers = [], spares = [], meta = null, orders = [], settings = null, staff = [], requests = [];
-  let waResult = null, preview = null;
+  let waResult = null, preview = null, history = null, historyLoading = false;
+  // Live views show this year's data for the current mode: test check-ins while testing, real ones after.
+  const shown = () => orders.filter((o) => !!o.test === !!settings?.testMode);
   const body = h('div.tabbody');
   const tabs = h('nav.tabs');
   const root = h('div.app.admin', topbar(ctx, 'Admin'), tabs, body);
@@ -27,19 +29,20 @@ export function adminView(ctx) {
   function render() {
     renderTabs();
     const scrollY = window.scrollY;
-    body.replaceChildren(({ dash, log, customers: custTab, whatsapp, staff: staffTab, settings: settingsTab })[tab]());
+    body.replaceChildren(({ dash, log, customers: custTab, years, whatsapp, staff: staffTab, settings: settingsTab })[tab]());
     window.scrollTo(0, scrollY);
   }
 
   const dash = () => {
     if (!customers.length) return h('p.hint', 'Upload the customer list first (Customers tab).');
-    return h('div', dashboard(computeStats(customers, spares, orders.map(orderToPickup)), { live: true }),
+    return h('div', settings?.testMode ? h('p.warnbox', 'Test mode: showing test check-ins only.') : null,
+      dashboard(computeStats(customers, spares, shown().map(orderToPickup)), { live: true }),
       h('div.row', h('button.ghost', { onclick: exportLog }, 'Download full log (CSV)')));
   };
 
   function exportLog() {
     const rows = [['Checked in', 'Vehicle', 'Customer', 'Address', 'Boxes', 'Spare boxes', 'Extras', 'Note', 'Status', 'Loaded at', 'Wait (min)', 'Checked in by', 'Loaded by']];
-    for (const o of orders) {
+    for (const o of shown()) {
       const a = asDate(o.checkinAt), d = asDate(o.doneAt);
       rows.push([a?.toLocaleString('en-GB'), o.reg, o.customerName, o.address, (o.boxes || []).join(' '), (o.spareBoxes || []).join(' '), (o.extras || []).join(' '),
         o.note, o.status, d?.toLocaleString('en-GB') || '', a && d ? ((d - a) / 60000).toFixed(1) : '', o.checkinName, o.doneName || '']);
@@ -48,9 +51,10 @@ export function adminView(ctx) {
   }
 
   const log = () => {
-    if (!orders.length) return h('p.hint', 'No cars checked in yet.');
-    const list = [...orders].reverse();
-    return h('div', h('div.row', h('button.ghost.sm', { onclick: exportLog }, 'Download (CSV)'), h('span.small', plural(orders.length, 'car'))),
+    const mine = shown();
+    if (!mine.length) return h('p.hint', settings?.testMode ? 'No test check-ins yet.' : 'No cars checked in yet.');
+    const list = [...mine].reverse();
+    return h('div', h('div.row', h('button.ghost.sm', { onclick: exportLog }, 'Download (CSV)'), h('span.small', plural(mine.length, 'car'), settings?.testMode ? ' (test)' : '')),
       h('table.tbl.log', h('thead', h('tr', ['In', 'Vehicle', 'Customer', 'Items', 'Status', 'Wait', ''].map((x) => h('th', x)))),
         h('tbody', list.map((o) => {
           const a = asDate(o.checkinAt), d = asDate(o.doneAt);
@@ -110,6 +114,15 @@ export function adminView(ctx) {
             spares.map((s) => h('tr.spare', h('td', 'Spare'), h('td', s.weight ? s.weight + ' kg' : ''), h('td', s.box), h('td', '')))))) : null);
   };
 
+  const years = () => {
+    if (!history && !historyLoading) {
+      historyLoading = true;
+      loadHistory().then((h2) => { history = h2; historyLoading = false; render(); }).catch((e) => { historyLoading = false; toast(e.message, 6000); });
+    }
+    if (!history) return h('p.hint', 'Loading every year…');
+    return h('div', h('div.row', h('button.ghost.sm', { onclick: () => { history = null; render(); } }, 'Refresh')), yearsView(history));
+  };
+
   const whatsapp = () => {
     const input = h('input', { type: 'file', accept: '.zip,.txt', onchange: async () => {
       const f = input.files[0]; if (!f) return;
@@ -139,6 +152,13 @@ export function adminView(ctx) {
         issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
           h('table.tbl', h('tbody', issues.map((p) => h('tr', h('td', fmtTime(p.at, true)), h('td', p.text), h('td', p.issues.join('; '))))))) : h('p', '✓ Every message understood.'),
         dashboard(r.stats, { live: false, title: 'From the WhatsApp export' }),
+        h('section.card', h('h3', 'Keep this as history'),
+          h('p.small', `Saves these ${r.pickups.length} pickups as real ${[...new Set(r.pickups.map((p) => p.at.getFullYear()))].join(', ')} data, so the Years tab can compare it with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
+          h('button', { onclick: async () => {
+            if (!confirm(`Save ${r.pickups.length} pickups as history?`)) return;
+            try { const x = await saveWhatsAppHistory(r.pickups, customers, ctx.user); history = null; toast(`Saved ${x.saved}${x.replaced ? `, replaced ${x.replaced}` : ''}`); }
+            catch (e) { toast('Not saved: ' + e.message, 6000); }
+          } }, 'Save as history')),
         h('button.ghost', { onclick: () => download('whatsapp-pickups.csv', toCSV([['Time', 'Vehicle', 'Boxes', 'Spare boxes', 'Extras', 'Customers', 'Message', 'Problems'],
           ...r.pickups.map((p) => [p.at.toLocaleString('en-GB'), p.reg, p.boxes.join(' '), p.spareBoxes.join(' '), p.extras.map((e) => e.item).join(' '),
             p.customerIds.map((id) => fullName(customers.find((c) => c.id === id) || {})).join('; '), p.text, p.issues.join('; ')])])) }, 'Download as CSV')));
@@ -170,15 +190,24 @@ export function adminView(ctx) {
           if (!(gv >= 1 && av > gv && av <= 60)) { toast('Amber must be more minutes than green (1–60)'); return; }
           try { await saveTimings(gv, av); toast('Saved'); } catch (e) { toast(e.message); }
         } }, 'Save')),
-      h('section.card.danger-zone', h('h3', 'Clear all check-ins'),
-        h('p.small', 'Deletes every car from the log and the pickup queue — use after testing, before the real day. Download the log first if you need it. The customer list is kept.'),
-        h('button.danger', { onclick: async () => {
-          if (prompt(`This deletes all ${orders.length} check-ins for good. Type DELETE to confirm.`) !== 'DELETE') return;
-          const n = await deleteAllOrders(); toast(`Deleted ${n}`);
-        } }, 'Clear all check-ins')),
+      testCard(),
       ownerCard(),
       demo && h('section.card', h('h3', 'Demo'), h('button.ghost', { onclick: () => confirm('Reset the demo data?') && resetDemo() }, 'Reset demo data')));
   };
+
+  function testCard() {
+    const on = !!settings?.testMode;
+    const nTest = orders.filter((o) => o.test).length;
+    return h('section.card' + (on ? '.danger-zone' : ''), h('h3', 'Test mode: ', on ? 'ON' : 'off'),
+      on ? [h('p', 'Check-ins are marked as test and show with a striped banner. Use it to rehearse with real phones and the iPad.'),
+        h('p.small', `Finishing testing deletes the ${plural(nTest, 'test check-in')} and starts recording for real. Real check-ins and other years are never touched.`),
+        h('button.danger', { onclick: async () => {
+          if (prompt(`Finish testing? This deletes ${plural(nTest, 'test check-in')} for good. Type DELETE to confirm.`) !== 'DELETE') return;
+          try { const n = await finishTesting(); toast(`Test mode off — deleted ${n} test check-ins`); } catch (e) { toast(e.message, 6000); }
+        } }, 'Finish testing (delete test data)')]
+        : [h('p.small', 'Turn on before next year\'s rehearsal. Real check-ins (this year and past years) are kept.'),
+          h('button.ghost', { onclick: () => confirm('Turn test mode on? New check-ins will be marked as test until you finish testing.') && setTestMode(true) }, 'Turn test mode on')]);
+  }
 
   function ownerCard() {
     const iAmOwner = demo || settings?.ownerUid === ctx.user.uid;
@@ -214,7 +243,7 @@ export function adminView(ctx) {
   const offs = [
     watchCustomers((d) => { customers = d.customers; spares = d.spares; meta = d.meta; rerender(); }, (e) => toast(e.message)),
     watchOrders((o) => { orders = o; rerender(); }, (e) => toast(e.message)),
-    watchSettings((s) => { settings = s; if (tab === 'settings') rerender(); }),
+    watchSettings((s) => { settings = s; rerender(); }),
   ];
   if (!demo) offs.push(watchStaff((s) => { staff = s; if (tab === 'staff') rerender(); }), watchRequests((r) => { requests = r; rerender(); }));
   else offs.push(watchStaff((s) => { staff = s; }), watchRequests((r) => { requests = r; }));

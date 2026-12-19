@@ -9,7 +9,8 @@ export const watchSettings = pass('watchSettings'), saveTimings = pass('saveTimi
 export const watchCustomers = pass('watchCustomers'), saveCustomers = pass('saveCustomers');
 export const watchOrders = pass('watchOrders'), watchQueue = pass('watchQueue');
 export const createOrder = pass('createOrder'), completeOrder = pass('completeOrder'), undoComplete = pass('undoComplete');
-export const cancelOrder = pass('cancelOrder'), restoreOrder = pass('restoreOrder'), deleteAllOrders = pass('deleteAllOrders');
+export const cancelOrder = pass('cancelOrder'), restoreOrder = pass('restoreOrder'), setTestMode = pass('setTestMode'), finishTesting = pass('finishTesting');
+export const loadHistory = pass('loadHistory'), saveWhatsAppHistory = pass('saveWhatsAppHistory');
 export const watchStaff = pass('watchStaff'), watchRequests = pass('watchRequests');
 export const offerOwnership = pass('offerOwnership'), cancelOwnershipOffer = pass('cancelOwnershipOffer');
 export const letIn = pass('letIn'), setRole = pass('setRole'), removeStaff = pass('removeStaff'), rejectRequest = pass('rejectRequest');

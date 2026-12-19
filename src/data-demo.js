@@ -5,7 +5,7 @@ import { sortOrders } from './data-fire.js';
 
 const KEY = 'turkey-collection-demo';
 const listeners = new Set();
-const blank = () => ({ settings: { ownerUid: 'demo', greenMins: 3, amberMins: 5 }, staff: {}, requests: {}, customers: null, orders: {} });
+const blank = () => ({ seasons: {}, settings: { ownerUid: 'demo', greenMins: 3, amberMins: 5, testMode: true }, staff: {}, requests: {}, customers: null, orders: {} });
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); fire(); }
 function fire() { for (const l of [...listeners]) try { l(); } catch (e) { console.error(e); } }
@@ -26,7 +26,24 @@ function seed() {
       phone: '', notes: '', boxes, extras: i % 7 === 3 ? ['Beef'] : i % 11 === 5 ? ['Lamb'] : [], weightOrdered: 5 + (i % 5), weightBoxed: 5.2 + (i % 5) });
   }
   const spares = [{ box: String(box++), weight: 6.1 }, { box: String(box++), weight: 4.8 }, { box: String(box++), weight: 7.3 }];
-  return { ...blank(), customers: { meta: { chunks: 1, count: customers.length, spares, fileName: 'Demo customers', uploadedAt: now(), uploadedBy: 'Demo' }, rows: customers } };
+  // Two made-up past years (Day 1 and Day 2 on different dates each year) so the Years tab has something to show.
+  const orders = {}, seasons = {}, Y = new Date().getFullYear();
+  let k = 0, rnd = 7;
+  const r = () => (rnd = (rnd * 9301 + 49297) % 233280) / 233280;
+  for (const [yr, dates] of [[Y - 2, [20, 23]], [Y - 1, [21, 22]]]) {
+    seasons[yr] = { year: yr, customers: 560 + (yr % 3) * 20, boxesDue: 590 + (yr % 3) * 20, spares: 12 };
+    dates.forEach((day, di) => {
+      const cars = di === 0 ? 230 : 300;
+      for (let c = 0; c < cars; c++) {
+        // busy late morning on day 1, busy after lunch on day 2
+        const peak = di === 0 ? 11 : 13.5, hr = Math.min(16.9, Math.max(9, peak + (r() + r() + r() - 1.5) * 2.6));
+        const at = new Date(yr, 11, day, Math.floor(hr), Math.floor((hr % 1) * 60), Math.floor(r() * 60)).getTime();
+        orders['h' + k++] = { season: yr, test: false, status: 'done', reg: 'HIS', customerId: null, customerName: '', boxes: [String(c)], spareBoxes: [], extras: [],
+          checkinAt: at, doneAt: at + (2 + r() * 6) * 60000 };
+      }
+    });
+  }
+  return { ...blank(), orders, seasons, customers: { meta: { chunks: 1, count: customers.length, spares, fileName: 'Demo customers', uploadedAt: now(), uploadedBy: 'Demo' }, rows: customers } };
 }
 state = load();
 export function resetDemo() { state = seed(); save(); }
@@ -35,13 +52,14 @@ export const watchSettings = (cb) => on(() => cb(state.settings));
 export const saveTimings = async (greenMins, amberMins) => { Object.assign(state.settings, { greenMins, amberMins }); save(); };
 export const watchCustomers = (cb) => on(() => cb(state.customers ? { customers: state.customers.rows, spares: state.customers.meta.spares, meta: state.customers.meta } : { customers: [], spares: [], meta: null }));
 export const saveCustomers = async ({ customers, spares }, fileName, user) => {
+  (state.seasons ||= {})[season()] = { year: season(), customers: customers.length, boxesDue: customers.reduce((a, c) => a + c.boxes.length, 0), spares: spares.length };
   state.customers = { meta: { chunks: 1, count: customers.length, spares, fileName, uploadedAt: now(), uploadedBy: user.displayName }, rows: customers }; save();
 };
 const list = () => sortOrders(Object.entries(state.orders).map(([id, o]) => ({ id, ...o })));
-export const watchOrders = (cb) => on(() => cb(list()));
+export const watchOrders = (cb) => on(() => cb(list().filter((o) => (o.season || season()) === season())));
 export const watchQueue = (cb) => on(() => cb(list().filter((o) => o.status === 'queued')));
-export const createOrder = async (o, user) => {
-  state.orders[newId()] = { reg: o.reg, customerId: o.customerId || null, customerName: o.customerName || '', address: o.address || '',
+export const createOrder = async function (o, user) {
+  state.orders[newId()] = { season: season(), test: !!arguments[2], reg: o.reg, customerId: o.customerId || null, customerName: o.customerName || '', address: o.address || '',
     boxes: o.boxes, spareBoxes: o.spareBoxes, extras: o.extras, note: o.note || '', status: 'queued', checkinAt: now(), checkinBy: user.uid, checkinName: user.displayName };
   save();
 };
@@ -50,7 +68,21 @@ export const completeOrder = async (id, user) => patch(id, { status: 'done', don
 export const undoComplete = async (id) => patch(id, { status: 'queued', doneAt: null, doneBy: null, doneName: null });
 export const cancelOrder = async (id, user) => patch(id, { status: 'cancelled', cancelledAt: now(), cancelledBy: user.uid });
 export const restoreOrder = async (id) => patch(id, { status: 'queued', cancelledAt: null, cancelledBy: null });
-export const deleteAllOrders = async () => { const k = Object.keys(state.orders).length; state.orders = {}; save(); return k; };
+const season = () => new Date().getFullYear();
+export const setTestMode = async (on) => { state.settings.testMode = !!on; save(); };
+export const finishTesting = async () => {
+  const ids = Object.keys(state.orders).filter((id) => state.orders[id].test); ids.forEach((id) => delete state.orders[id]);
+  state.settings.testMode = false; save(); return ids.length;
+};
+export const loadHistory = async () => ({ orders: list().filter((o) => !o.test), seasons: state.seasons || {} });
+export const saveWhatsAppHistory = async (pickups) => {
+  const years = [...new Set(pickups.map((p) => p.at.getFullYear()))];
+  let replaced = 0;
+  for (const [id, o] of Object.entries(state.orders)) if (o.source === 'whatsapp' && years.includes(o.season)) { delete state.orders[id]; replaced++; }
+  for (const p of pickups) state.orders[newId()] = { season: p.at.getFullYear(), test: false, source: 'whatsapp', status: 'done', reg: p.reg || '?',
+    customerId: p.customerIds[0] || null, customerName: '', boxes: p.boxes, spareBoxes: p.spareBoxes, extras: p.extras.map((e) => e.item), note: p.text, checkinAt: p.at.getTime(), doneAt: null };
+  save(); return { saved: pickups.length, replaced, years };
+};
 export const watchStaff = (cb) => on(() => cb(Object.entries(state.staff).map(([id, s]) => ({ id, ...s }))));
 export const watchRequests = (cb) => on(() => cb(Object.entries(state.requests).map(([id, s]) => ({ id, ...s }))));
 export const letIn = async (req, role) => { state.staff[req.id] = { name: req.name, role }; delete state.requests[req.id]; save(); };

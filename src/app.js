@@ -2,7 +2,7 @@ import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, disableNetwork, enabl
 import { db, configured, signIn, logOut, onUser, emulator, useGoogleButton, renderGoogleButton } from './fb.js';
 import { h, mount, toast, $ } from './ui.js';
 import { acceptOwnership, declineOwnership } from './data-fire.js';
-import { demo } from './data.js';
+import { demo, watchSettings } from './data.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 import { checkinView } from './checkin.js';
 import { pickupView } from './pickup.js';
@@ -44,6 +44,8 @@ const screen = (title, ...body) => h('main.center', h('img.logo-img', { src: 'lo
 /** Shows the right page for this person's role; admins can switch with the nav links (#admin/#checkin/#pickup). */
 function startRouting(user, role) {
   const allowed = ROLE_VIEWS[role] || [];
+  // TEST MODE stripe on every screen while test mode is on (live).
+  cleanup.push(watchSettings((s) => document.body.classList.toggle('test-mode', !!s?.testMode), () => {}));
   const show = () => {
     let v = location.hash.replace('#', '').split('/')[0];
     if (!allowed.includes(v)) v = allowed[0];
@@ -120,7 +122,7 @@ function claimScreen(user) {
     h('button.big', {
       onclick: async () => {
         if (!confirm(`Make ${user.displayName || 'this account'} the owner of Turkey Collection? This cannot be changed from the app.`)) return;
-        await setDoc(doc(db, 'settings/app'), { ownerUid: user.uid, ownerName: (user.displayName || '').slice(0, 100), claimedAt: serverTimestamp(), greenMins: DEFAULT_GREEN_MINS, amberMins: DEFAULT_AMBER_MINS });
+        await setDoc(doc(db, 'settings/app'), { ownerUid: user.uid, ownerName: (user.displayName || '').slice(0, 100), claimedAt: serverTimestamp(), greenMins: DEFAULT_GREEN_MINS, amberMins: DEFAULT_AMBER_MINS, testMode: true });
         location.reload();
       },
     }, "I'm the owner — set it up"),
