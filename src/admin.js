@@ -1,5 +1,5 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
-import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural } from './ui.js';
+import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary } from './ui.js';
 import {
   demo, resetDemo, assignSpare, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
   completeOrder, undoComplete, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
@@ -90,19 +90,14 @@ export function adminView(ctx) {
             h('td', o.status === 'done' ? `Loaded ${fmtTime(d)}` : o.status === 'queued' ? 'Waiting' : 'Cancelled'),
             h('td', d ? fmtDur((d - a) / 1000) : o.status === 'queued' ? fmtDur((Date.now() - a) / 1000) : ''),
             h('td.actions',
-              o.status === 'queued' && [h('button.sm', { onclick: () => completeOrder(o.id, ctx.user) }, 'Loaded'), h('button.sm.ghost', { onclick: () => confirm(`Cancel ${carLabel(o)}?\n\nIt disappears from the pickup screen. You can restore it from here.`) && cancelOrder(o.id, ctx.user) }, 'Cancel')],
-              o.status === 'done' && h('button.sm.ghost', { onclick: () => confirm(`Put ${carLabel(o)} back on the pickup screen?\n\nOnly for a car marked Loaded by mistake. This clears who loaded it and when.`) && undoComplete(o.id) }, 'Back to queue'),
+              o.status === 'queued' && [h('button.sm', { onclick: () => completeOrder(o.id, ctx.user) }, 'Loaded'), h('button.sm.ghost', { onclick: () => confirm(`Cancel this check-in? The car is still waiting to be loaded.\n\n${carLabel(o)}\n\nIt disappears from the pickup screen. You can restore it from here.`) && cancelOrder(o.id, ctx.user) }, 'Cancel')],
+              o.status === 'done' && h('button.sm.ghost', { onclick: () => confirm(`Put this car back on the pickup screen?\n\n${carLabel(o)}\n\nOnly for a car marked Loaded by mistake. This clears who loaded it and when.`) && undoComplete(o.id) }, 'Back to queue'),
               o.status === 'cancelled' && h('button.sm.ghost', { onclick: () => restoreOrder(o.id) }, 'Restore'))),
             open && logDetail(o)];
         }))));
   };
-  // "Vehicle HDC (Smith, Jane – box 127)": the vehicle marker alone means nothing in a confirm box.
-  const carLabel = (o) => {
-    const items = [(o.boxes || []).concat(o.spareBoxes || []).map(String).join(', '), (o.extras || []).join(', ')].filter(Boolean);
-    const n = (o.boxes || []).length + (o.spareBoxes || []).length;
-    const what = [o.customerName, items.length ? (n === 1 ? 'box ' : n ? 'boxes ' : '') + items.join(' + ') : ''].filter(Boolean).join(' – ');
-    return `vehicle ${o.reg || '?'}${what ? ` (${what})` : ''}`;
-  };
+  // Confirm boxes spell out the car: the identifier typed at check-in (e.g. "HDC") means nothing on its own.
+  const carLabel = (o) => orderSummary(o);
   const openLog = new Set(); // expanded rows survive live refreshes
   function logDetail(o) {
     const a = asDate(o.checkinAt), d = asDate(o.doneAt), x = asDate(o.cancelledAt);

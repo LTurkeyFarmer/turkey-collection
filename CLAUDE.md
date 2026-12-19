@@ -31,7 +31,7 @@ ticking each second with the pickup border colours; **Spare turkeys** tile → "
 (available, reserved, at pickup, gone) + CSV. **Assign** reserves a spare for a listed or new customer (+ optional
 Needs paying); then it's an ordinary box on their order — details in `docs/HANDOVER.md` → Spare turkeys), Log
 (fix any car; tap a row → each box with weight boxed/ordered from the list, who checked in/loaded and when, for
-disputes; CSV has the same; Cancel/Back to queue confirm names vehicle + customer + boxes; Back to queue = undo a
+disputes; CSV has the same; Cancel (only on cars still waiting) and Back to queue confirms list Identifier, Customer, Boxes, Extras (`orderSummary` in ui.js); Back to queue = undo a
 mistaken Loaded and wipes who/when loaded — keeping that would need a rules change), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **Not on the list** → check-in can't fix it: name + vehicle → **Alert admin** (`alerts/{id}`); admins get a big red

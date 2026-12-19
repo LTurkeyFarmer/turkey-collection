@@ -61,3 +61,11 @@ export function download(name, text, type = 'text/csv') {
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 export const plural = (n, w, p = w + 's') => `${n} ${n === 1 ? w : p}`;
+
+/** Plain-text lines naming a car for confirm boxes: identifier, customer, boxes, extras. */
+export function orderSummary(o) {
+  const boxes = [...(o.boxes || []), ...(o.spareBoxes || [])].map(String);
+  return [`Identifier: ${o.reg || '–'}`, `Customer: ${o.customerName || '–'}`,
+    boxes.length ? `${boxes.length === 1 ? 'Box' : 'Boxes'}: ${boxes.join(', ')}` : '',
+    (o.extras || []).length ? `Extras: ${o.extras.join(', ')}` : ''].filter(Boolean).join('\n');
+}

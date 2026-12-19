@@ -1,5 +1,5 @@
 // Check-in page (phone or tablet): vehicle marker -> find customer -> tick boxes -> Send to pickup.
-import { h, icon, mount, toast, fmtTime, asDate } from './ui.js';
+import { h, icon, mount, toast, fmtTime, asDate, orderSummary } from './ui.js';
 import { watchCustomers, watchOrders, watchSettings, createOrder, cancelOrder, restoreOrder, raiseAlert, watchMyAlerts } from './data.js';
 import { searchCustomers, fullName, boxKey, isNumberBox, niceExtra, withReservedSpares } from './parse.js';
 import { topbar } from './chrome.js';
@@ -211,7 +211,7 @@ export function checkinView(ctx) {
         h('span.small', fmtTime(o.checkinAt)),
         o.status === 'done' ? h('span.badge.done', `Loaded ${fmtTime(o.doneAt)}`) : o.status === 'queued' ? h('span.badge.queued', 'Waiting') : h('span.badge', 'Cancelled')),
       h('div.chips', (o.boxes || []).map((b) => h('span.chip.box', b)), (o.spareBoxes || []).map((b) => h('span.chip.box', b + ' spare')), (o.extras || []).map((e) => h('span.chip.extra', e))),
-      o.status === 'queued' && h('button.link', { onclick: () => confirm(`Cancel vehicle ${o.reg} (${o.customerName})? It disappears from the pickup screen.`) && cancelOrder(o.id, ctx.user) }, 'Cancel — sent by mistake'),
+      o.status === 'queued' && h('button.link', { onclick: () => confirm(`Cancel this check-in?\n\n${orderSummary(o)}\n\nIt disappears from the pickup screen.`) && cancelOrder(o.id, ctx.user) }, 'Cancel — sent by mistake'),
       o.status === 'cancelled' && h('button.link', { onclick: () => restoreOrder(o.id) }, 'Put back in the queue')))
       : [h('p.hint', 'Nothing waiting at pickup')]));
   }
