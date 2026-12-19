@@ -11,6 +11,9 @@ surname or first name (names only; address is a backup search used only when no 
 searched; address shown under results only when several share a name or it was found by address) → Enter picks a single match → boxes + extras (Beef, Lamb…)
 come from the sheet already ticked (several boxes + extras per customer: one item per
 "Box Number" column, or several in one cell split on `,` `&` `/`) → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+Picked customer shows an **order check**: box(es) + extras, turkey weight ordered / boxed (with "x kg under/over";
+weights are per spreadsheet row = per customer, not per box) and the boss's notes from the sheet's Notes / Note /
+Comments column (owner's sample sheet has no Notes column yet — add one and re-upload, before real check-ins).
 "Recent check-ins" lists only cars still waiting (and cancelled ones, to put back) — loaded cars drop off.
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
 (scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards

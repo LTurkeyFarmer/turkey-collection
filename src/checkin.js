@@ -1,5 +1,5 @@
 // Check-in page (phone or tablet at the gate): vehicle marker -> find customer -> tick boxes -> Send to pickup.
-import { h, mount, toast, fmtTime } from './ui.js';
+import { h, icon, mount, toast, fmtTime } from './ui.js';
 import { watchCustomers, watchOrders, watchSettings, createOrder, cancelOrder, restoreOrder } from './data.js';
 import { searchCustomers, fullName, boxKey, isNumberBox, niceExtra } from './parse.js';
 import { topbar } from './chrome.js';
@@ -83,6 +83,26 @@ export function checkinView(ctx) {
     renderPicked();
   }
 
+  // Order check for the gate: what the sheet says this customer ordered (weights are per spreadsheet row, so per
+  // customer, not per box) plus the boss's notes from the sheet's Notes column.
+  const kg = (v) => `${Math.round(v * 10) / 10} kg`;
+  function orderCheck(c) {
+    const wo = c.weightOrdered, wb = c.weightBoxed;
+    let weight = null;
+    if (wo != null || wb != null) {
+      const diff = wo != null && wb != null ? Math.round((wb - wo) * 10) / 10 : 0;
+      weight = h('div.orow', h('span.olabel', 'Turkey'),
+        h('span', [wo != null ? `${kg(wo)} ordered` : null, wb != null ? `${kg(wb)} boxed` : null].filter(Boolean).join(' · '),
+          diff ? h('span.small', ` (${kg(Math.abs(diff))} ${diff < 0 ? 'under' : 'over'})`) : null));
+      weight.lastChild.style.cssText = 'font-variant-numeric:tabular-nums';
+    }
+    return h('div.order',
+      h('div.orow', h('span.olabel', c.boxes.length > 1 ? 'Boxes' : 'Box'),
+        h('span.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((e) => h('span.chip.extra', e)))),
+      weight,
+      c.notes && h('div.note', icon('note'), c.notes));
+  }
+
   function renderPicked() {
     picked.replaceChildren();
     findCard.hidden = !!(sel || manual);
@@ -93,7 +113,7 @@ export function checkinView(ctx) {
     const noteIn = showNote || st.note ? h('input', { placeholder: 'Note for pickup (e.g. Beef is under another name)', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } }) : null;
     picked.append(h('section.card.selected',
       h('div.row.space', h('h2', '2. Customer'), h('button.link', { onclick: () => { sel = null; manual = false; renderPicked(); renderResults(); qIn.focus(); } }, 'Change')),
-      sel ? [h('div.selname', fullName(sel), statusBadge(sel)), sel.address && h('div.small', sel.address), sel.notes && h('div.note', sel.notes)]
+      sel ? [h('div.selname', fullName(sel), statusBadge(sel)), sel.address && h('div.small', sel.address), orderCheck(sel)]
         : h('input', { placeholder: 'Customer name', value: st.manualName, oninput: (e) => { st.manualName = e.target.value; renderSend(); } }),
       h('h3', 'Going in this car', h('span.small', ' — tap to untick anything not going')),
       h('div.chips',

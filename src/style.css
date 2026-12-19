@@ -88,7 +88,13 @@ button.result:active { border-color:var(--brand); }
 .rname { font-size:1.1em; font-weight:500; }
 .selected { border:2px solid var(--brand); }
 .selname { font-size:1.4em; font-weight:600; }
-.note { background:#fbf3df; border-radius:var(--r-tag); padding:.3em .6em; margin-top:.3em; }
+.note { display:flex; gap:.4em; align-items:baseline; background:#fbf3df; border-radius:var(--r-tag); padding:.3em .6em; margin-top:.3em; }
+/* Order check on the picked customer: box(es) + extras, turkey weight, boss's notes. */
+.order { margin-top:.5em; padding:.4em .6em; background:var(--raised); border-radius:var(--r-ctl); display:grid; grid-template-columns:auto 1fr; gap:.25em .6em; align-items:baseline; font-size:.95em; }
+.orow { display:contents; font-variant-numeric:tabular-nums; }
+.olabel { color:var(--muted); font-size:.85em; }
+.order .note { grid-column:1 / -1; margin-top:.1em; }
+.orow .chips { margin-top:0; }
 button.toggle { background:#fff; color:var(--muted); border:1px dashed var(--line-strong); font-size:1.15em; min-width:3.5em; font-variant-numeric:tabular-nums; }
 button.toggle:hover { background:var(--raised); }
 button.toggle.on { background:var(--brand); color:#fff; border:1px solid var(--brand); }
