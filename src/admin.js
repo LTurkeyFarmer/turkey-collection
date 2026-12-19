@@ -63,7 +63,7 @@ export function adminView(ctx) {
 
   function exportLog() {
     const rows = [['Checked in', 'Vehicle', 'Customer', 'Address', 'Boxes', 'Box weights (boxed / ordered)', 'Spare boxes', 'Extras', 'Note', 'Status',
-      'Loaded at', 'Wait (min)', 'Checked in by', 'Loaded by', 'Cancelled at']];
+      'Marked loaded at', 'Wait (min)', 'Checked in by', 'Pickup screen signed in as', 'Cancelled at']];
     for (const o of shown()) {
       const a = asDate(o.checkinAt), d = asDate(o.doneAt), x = asDate(o.cancelledAt);
       const w = boxDetails(o).map((b) => `${b.box}: ${kgs(b.boxed)}${b.ordered != null ? ' / ' + kgs(b.ordered) : ''}${b.what !== 'Turkey' ? ' (' + b.what + ')' : ''}`).join('; ');
@@ -113,9 +113,9 @@ export function adminView(ctx) {
       o.note ? h('p', h('b', 'Note: '), o.note) : null,
       h('p.small',
         `Checked in ${when(a)}${o.checkinName ? ' by ' + o.checkinName : ''}.`,
-        d ? ` Loaded ${when(d)}${o.doneName ? ' by ' + o.doneName : ''} (wait ${fmtDur((d - a) / 1000)}).` : '',
+        d ? ` Marked loaded on the pickup screen ${when(d)}${o.doneName ? ' (signed in there: ' + o.doneName + ')' : ''}, wait ${fmtDur((d - a) / 1000)}.` : '',
         x ? ` Cancelled ${when(x)}.` : ''),
-      h('p.small', 'Box details are read from the customer list as it is now; re-uploading the list changes them.')));
+      h('p.small', 'Box details are read from the customer list as it is now; re-uploading the list changes them. The pickup screen name is whoever is signed in on the iPad, not necessarily who loaded the car.')));
   }
 
   async function readSheet(file) {
