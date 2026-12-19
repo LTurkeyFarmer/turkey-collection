@@ -82,7 +82,8 @@ if (demo) {
       return;
     }
     mount(screen('Loading…'));
-    const settings = await getDoc(doc(db, 'settings/app'));
+    let settings;
+    try { settings = await getDoc(doc(db, 'settings/app')); } catch (e) { loadFailed(e); return; }
     if (!settings.exists()) return claimScreen(user);
     const wasOwner = settings.data().ownerUid === user.uid;
     // Live: reload if ownership moves to/from this person; show an ownership offer made to them.
@@ -100,13 +101,30 @@ if (demo) {
       if (shownRole) { location.reload(); return; }
       shownRole = role;
       if (role) { startRouting(user, role); return; }
-      await setDoc(doc(db, 'requests', user.uid), { name: (user.displayName || 'New person').slice(0, 100), at: serverTimestamp() });
+      try {
+        await setDoc(doc(db, 'requests', user.uid), { name: (user.displayName || 'New person').slice(0, 100), at: serverTimestamp() });
+      } catch (e) { loadFailed(e); return; }
       mount(screen(`Hi ${user.displayName?.split(' ')[0] || 'there'}`,
         h('p', 'An admin needs to let you in and choose your job (check-in or pickup).'),
         h('p', 'Tell them you have signed in. This page changes by itself once they have.'),
         h('button.link', { onclick: logOut }, 'Sign out')));
-    }, (e) => toast(e.message)));
+    }, (e) => { if (shownRole) toast(e.message); else loadFailed(e); }));
   });
+}
+
+// Never leave someone stuck on "Loading…": say what went wrong and give a way out.
+function loadFailed(e) {
+  const code = e?.code || '';
+  const why = code === 'permission-denied'
+    ? 'The database refused access. The owner may need to publish the latest rules (Firebase console → Firestore → Rules → Publish).'
+    : code === 'unavailable' || !navigator.onLine
+      ? 'No connection to the database. Check signal or Wi-Fi, then try again.'
+      : 'Something went wrong while loading.';
+  mount(screen('Could not load',
+    h('p', why),
+    h('p.small', `Details: ${code ? code + ' — ' : ''}${e?.message || e}`),
+    h('button.big', { onclick: () => location.reload() }, 'Try again'),
+    h('button.link', { onclick: logOut }, 'Sign out')));
 }
 
 function googleBtn() {
