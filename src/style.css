@@ -310,9 +310,19 @@ button.send.alertbtn { background:var(--red); }
 label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } label.chk input { width:auto; margin:0; }
 /* Wide dashboard (owner 19 Dec): one 8-column grid so the chart row lines up with the tiles —
    Boxes and Customers donuts 3 tiles wide each, Extras and spares 2 wide. Container query, so Zoom is respected. */
-.dash { container-type:inline-size; }
-@container (min-width: 1000px) {
+.dash { container:dash / inline-size; }
+@container dash (min-width: 1000px) {
   .dash .tiles, .dash .donuts { grid-template-columns:repeat(8, minmax(0, 1fr)); }
   .dash .donuts > :nth-child(1), .dash .donuts > :nth-child(2) { grid-column:span 3; }
   .dash .donuts > :nth-child(3) { grid-column:span 2; }
+  /* Bigger donut + legend to fill the 3-tile cards (owner 19 Dec). */
+  .dash .donutrow { gap:1.6em; padding:.3em .4em .2em; }
+  .dash svg.donut { width:min(190px, 34%); height:auto; aspect-ratio:1; }
+  .dash .donutcard { container-type:inline-size; }
+  .dash .dlegend { font-size:clamp(14px, 4cqi, 18px); }
+  .dash .dlegend .dl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .dash .dlegend li { padding:.5em 0; gap:.6em; }
+  .dash .dlegend .sw { width:.9em; height:.9em; }
+  .dash .donuts > :nth-child(3) { display:flex; flex-direction:column; }
+  .dash .donuts > :nth-child(3) .ibars { flex:1; justify-content:space-evenly; font-size:1.08em; }
 }
