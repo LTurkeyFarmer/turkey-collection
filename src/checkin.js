@@ -81,8 +81,9 @@ export function checkinView(ctx) {
     if (!raw) return;
     if (!isNumberBox(raw)) { st.added.push({ extra: niceExtra(raw) }); renderPicked(); return; }
     const k = boxKey(raw);
-    if (spares.some((s) => s.box === k)) st.added.push({ box: k, spare: true });
-    else {
+    // Spares are assigned by admin only (owner, 19 Dec): the gate can't add one to an order.
+    if (spares.some((s) => s.box === k)) { alert(`Box ${k} is a spare turkey. Only admin can assign spares — ask them to assign it to this customer.`); return; }
+    {
       const owner = customers.find((c) => c.boxes.includes(k));
       if (owner && owner !== sel && !confirm(`Box ${k} belongs to ${fullName(owner)}. Send it with this car anyway?`)) return;
       if (!owner && !confirm(`Box ${k} is not on the list. Add it anyway?`)) return;
@@ -119,18 +120,18 @@ export function checkinView(ctx) {
     findCard.hidden = !!(sel || manual);
     if (!sel && !manual) { renderSend(); return; }
     const bs = boxState();
-    const addIn = h('input', { placeholder: 'Box no. (spare / extra)', inputMode: 'text', onkeydown: (e) => { if (e.key === 'Enter') { addBox(addIn.value); } } });
+    const addIn = h('input', { placeholder: 'Box no. or extra (e.g. Beef)', inputMode: 'text', onkeydown: (e) => { if (e.key === 'Enter') { addBox(addIn.value); } } });
     noAssist(addIn);
     const noteIn = showNote || st.note ? h('input', { placeholder: 'Note for pickup (e.g. Beef is under another name)', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } }) : null;
     picked.append(h('section.card.selected',
       h('div.row.space', h('h2', '2. Customer'), h('button.link', { onclick: () => { sel = null; manual = false; renderPicked(); renderResults(); qIn.focus(); } }, 'Change')),
       sel ? [h('div.selname', fullName(sel), statusBadge(sel)), sel.address && h('div.small', sel.address), orderCheck(sel, bs)]
         : h('input', { placeholder: 'Customer name', value: st.manualName, oninput: (e) => { st.manualName = e.target.value; renderSend(); } }),
-      // Everything on the order goes (the gate doesn't remove items, owner 19 Dec). Added spares/extras can be taken off.
+      // Everything on the order goes (the gate doesn't remove items, owner 19 Dec). Added boxes/extras can be taken off.
       st.added.length > 0 && h('div.chips', h('span.small', 'Added:'),
         st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, icon('x'), a.extra || a.box, a.spare ? ' (spare)' : ''))),
       h('details.more', { open: st.added.length > 0 || showNote },
-        h('summary', 'Add a spare / extra box, or a note'),
+        h('summary', 'Add a box or extra, or a note'),
         h('div.row', addIn, h('button.sm.ghost', { onclick: () => addBox(addIn.value) }, 'Add')),
         noteIn || h('button.link', { onclick: () => { showNote = true; renderPicked(); } }, '+ Note for pickup'))));
     renderSend();

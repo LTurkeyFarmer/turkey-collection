@@ -11,7 +11,8 @@ surname or first name (names only; address is a backup search used only when no 
 searched; address shown under results only when several share a name or it was found by address) → Enter picks a single match → all boxes + extras (Beef, Lamb…)
 on the order go (no untick: the gate never removes items, owner 19 Dec; boxes already collected/at pickup are left
 out automatically and marked in the order check) (several boxes + extras per customer: one item per
-"Box Number" column, or several in one cell split on `,` `&` `/`) → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+"Box Number" column, or several in one cell split on `,` `&` `/`) → Enter / **Send to pickup**. Extra box / note tucked behind "Add a box or extra…" — **the gate can't add
+spares** (typing a spare number is refused: "ask admin to assign it"); only admin assigns spares (owner, 19 Dec).
 **Clear** (top right of the Vehicle card, away from Send) wipes vehicle, search and picked customer — for customers
 who park up and go to the shop before joining the queue.
 Picked customer shows an **order check**: box(es) + extras, turkey weight ordered / boxed (with "x kg under/over";
@@ -120,8 +121,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Open items
 - Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
   `firestore.rules` change must again be published in the console.
-- Rules with chat published by owner 19 Dec (owner's word). If the chat tab is missing, the live rules lack `chat`.
-- FIXED 19 Dec: people not yet let in hung on "Loading…" (`shownRole` started null). Owner to confirm → waiting screen.
+- Rules with chat published by owner 19 Dec (owner's word); if the chat tab is missing, the live rules lack `chat`.
+  FIXED 19 Dec: people not yet let in hung on "Loading…" (`shownRole` started null) — owner to confirm.
 - Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
   spare / extra"). Order check still shows the extra unmarked; a small "already sent" label would avoid confusion.
@@ -148,6 +149,5 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   went `position:fixed`). Dashboard chart colours: `--c-stock/--c-pickup/--c-done` (validated for colour blindness),
   separate from the wait colours. `h()` treats a first child of 0 as content (`props != null`; it used to vanish). `h()` has no `#id`
   syntax — pass `{ id }` (`'div.overlay#offer'` made a class, so offers stacked; fixed 19 Dec).
-- `.pickup.idle` is the whole pickup screen's no-cars state (blue border; the e2e test checks it). The empty-queue
-  message box is `.empty` — never style `.idle` on its own or it hits the whole screen.
+- `.pickup.idle` = whole pickup screen's no-cars state (e2e checks it); the empty-queue box is `.empty`.
 - Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.
