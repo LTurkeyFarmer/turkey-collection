@@ -1,7 +1,7 @@
 // Pickup screen (iPad, landscape): front car big at the top, next two below (3 on the main area, off-centre to the
 // right), the full queue as small cards down the right.
 // Border colour = how long the car has waited: blue idle (no cars), green < greenMins, amber < amberMins, red after.
-// Pings when a new car is sent. "Loaded ✓" logs it and the queue moves up. Undo for mistakes.
+// Pings when a new car is sent. "Loaded ✓" logs it and the queue moves up. Undo for 12 s only (a wrong tap).
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate } from './ui.js';
 import { watchQueue, watchSettings, completeOrder, undoComplete } from './data.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
@@ -51,7 +51,7 @@ export function pickupView(ctx) {
           (o.spareBoxes || []).map((b) => h('span.chip.box.spare', b)),
           (o.extras || []).map((e) => h('span.chip.extra', e))))) : [h('p.hint', 'Empty')]),
       recentDone.length ? h('div.recent', h('h2', 'Just loaded'), recentDone.slice(0, 5).map((r) => h('div.qrow.doneRow',
-        h('b.qreg', r.reg), h('span.qitems', fmtTime(r.at)), h('button.sm.ghost', { onclick: () => undo(r) }, 'Undo')))) : null].filter(Boolean));
+        h('b.qreg', r.reg), h('span.qitems', fmtTime(r.at))))) : null].filter(Boolean));
     tick();
   }
 
@@ -78,14 +78,18 @@ export function pickupView(ctx) {
       showUndo(recentDone[0]);
     } catch (e) { btn.disabled = false; toast('Not saved: ' + e.message, 5000); }
   }
+  const UNDO_MS = 12000;
   let undoTimer;
   function showUndo(r) {
     clearTimeout(undoTimer);
     undoBar.replaceChildren(h('span', `${r.reg} loaded`), h('button', { onclick: () => undo(r) }, 'Undo'));
     undoBar.classList.add('show');
-    undoTimer = setTimeout(() => undoBar.classList.remove('show'), 12000);
+    undoTimer = setTimeout(() => undoBar.classList.remove('show'), UNDO_MS);
   }
+  // Undo only for a wrong tap while the car is still here (12 s bar). Once loaded and gone, Loaded is final (owner,
+  // 19 Dec): disputes are recorded in Admin → Log, never by putting the car back in the queue.
   async function undo(r) {
+    if (Date.now() - r.at > UNDO_MS) { undoBar.classList.remove('show'); return toast('Too late to undo — record it in Admin → Log', 5000); }
     try { await undoComplete(r.id); recentDone.splice(recentDone.indexOf(r), 1); undoBar.classList.remove('show'); toast(`${r.reg} back in the queue`); render(); }
     catch (e) { toast('Undo failed: ' + e.message, 5000); }
   }

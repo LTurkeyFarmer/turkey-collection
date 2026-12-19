@@ -8,7 +8,7 @@ const pass = (name) => (...a) => impl[name](...a);
 export const watchSettings = pass('watchSettings'), saveTimings = pass('saveTimings');
 export const watchCustomers = pass('watchCustomers'), saveCustomers = pass('saveCustomers'), assignSpare = pass('assignSpare');
 export const watchOrders = pass('watchOrders'), watchQueue = pass('watchQueue');
-export const createOrder = pass('createOrder'), completeOrder = pass('completeOrder'), undoComplete = pass('undoComplete');
+export const createOrder = pass('createOrder'), completeOrder = pass('completeOrder'), undoComplete = pass('undoComplete'), addDispute = pass('addDispute');
 export const cancelOrder = pass('cancelOrder'), restoreOrder = pass('restoreOrder'), setTestMode = pass('setTestMode'), finishTesting = pass('finishTesting');
 export const loadHistory = pass('loadHistory'), saveWhatsAppHistory = pass('saveWhatsAppHistory');
 export const watchStaff = pass('watchStaff'), watchRequests = pass('watchRequests');

@@ -295,3 +295,6 @@ button.send.alertbtn { background:var(--red); }
 .tbl tr.logdetail > td { background:#f7f9fa; padding:.5em .8em .9em; }
 .tbl.inner { margin:0 0 .5em; font-size:.95em; max-width:560px; }
 .logdetail p { margin:.3em 0; }
+.logdetail .dispute { margin-top:.6em; padding:.6em .7em; border:1px solid var(--line, #d8dee4); border-radius:var(--r-sm, 6px); background:#fff; max-width:560px; }
+.logdetail .dispute input { margin:.25em 0; }
+.logdetail .dispute .row input { flex:1; }

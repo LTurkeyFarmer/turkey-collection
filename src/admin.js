@@ -2,7 +2,7 @@
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary } from './ui.js';
 import {
   demo, resetDemo, assignSpare, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
-  completeOrder, undoComplete, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
+  completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, toCSV, fullName } from './parse.js';
 import { dashboard, yearsView } from './dashboard.js';
@@ -63,12 +63,13 @@ export function adminView(ctx) {
 
   function exportLog() {
     const rows = [['Checked in', 'Vehicle', 'Customer', 'Address', 'Boxes', 'Box weights (boxed / ordered)', 'Spare boxes', 'Extras', 'Note', 'Status',
-      'Marked loaded at', 'Wait (min)', 'Checked in by', 'Pickup screen signed in as', 'Cancelled at']];
+      'Marked loaded at', 'Wait (min)', 'Checked in by', 'Pickup screen signed in as', 'Cancelled at', 'Disputes']];
     for (const o of shown()) {
       const a = asDate(o.checkinAt), d = asDate(o.doneAt), x = asDate(o.cancelledAt);
       const w = boxDetails(o).map((b) => `${b.box}: ${kgs(b.boxed)}${b.ordered != null ? ' / ' + kgs(b.ordered) : ''}${b.what !== 'Turkey' ? ' (' + b.what + ')' : ''}`).join('; ');
       rows.push([a?.toLocaleString('en-GB'), o.reg, o.customerName, o.address, (o.boxes || []).join(' '), w, (o.spareBoxes || []).join(' '), (o.extras || []).join(' '),
-        o.note, o.status, d?.toLocaleString('en-GB') || '', a && d ? ((d - a) / 60000).toFixed(1) : '', o.checkinName, o.doneName || '', x?.toLocaleString('en-GB') || '']);
+        o.note, o.status, d?.toLocaleString('en-GB') || '', a && d ? ((d - a) / 60000).toFixed(1) : '', o.checkinName, o.doneName || '', x?.toLocaleString('en-GB') || '',
+        (o.disputes || []).map((t) => [t.returned && 'brought back ' + t.returned, t.given && 'given ' + t.given, t.note].filter(Boolean).join(', ')).join('; ')]);
     }
     download(`collection-log-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows));
   }
@@ -91,13 +92,32 @@ export function adminView(ctx) {
             h('td', d ? fmtDur((d - a) / 1000) : o.status === 'queued' ? fmtDur((Date.now() - a) / 1000) : ''),
             h('td.actions',
               o.status === 'queued' && [h('button.sm', { onclick: () => completeOrder(o.id, ctx.user) }, 'Loaded'), h('button.sm.ghost', { onclick: () => confirm(`Cancel this check-in? The car is still waiting to be loaded.\n\n${carLabel(o)}\n\nIt disappears from the pickup screen. You can restore it from here.`) && cancelOrder(o.id, ctx.user) }, 'Cancel')],
-              o.status === 'done' && h('button.sm.ghost', { onclick: () => confirm(`Put this car back on the pickup screen?\n\n${carLabel(o)}\n\nOnly for a car marked Loaded by mistake. This clears who loaded it and when.`) && undoComplete(o.id) }, 'Back to queue'),
+              o.status === 'done' && (o.disputes || []).length ? h('span.badge.pay', 'Dispute') : null,
               o.status === 'cancelled' && h('button.sm.ghost', { onclick: () => restoreOrder(o.id) }, 'Restore'))),
             open && logDetail(o)];
         }))));
   };
   // Confirm boxes spell out the car: the identifier typed at check-in (e.g. "HDC") means nothing on its own.
   const carLabel = (o) => orderSummary(o);
+  // Loaded is final: the car has gone with what it was given. A later dispute (usually the wrong box picked up) is
+  // recorded here: the box brought back goes back to stock (it was never marked collected), the box they should have
+  // had is the one on the order, already counted as collected — so the record needs no change, only this note.
+  function disputeBox(o) {
+    const list = (o.disputes || []).map((d) => h('li', `${asDate(d.at)?.toLocaleString('en-GB') || ''}: `,
+      d.returned ? `brought back box ${d.returned} (back in stock)` : '', d.returned && d.given ? ', ' : '', d.given ? `given box ${d.given}` : '',
+      d.note ? ` — ${d.note}` : '', d.name ? ` (${d.name})` : ''));
+    const ret = h('input', { placeholder: 'Box brought back', maxLength: 12 }), giv = h('input', { placeholder: 'Box given now', maxLength: 12 });
+    const note = h('input', { placeholder: 'What happened', maxLength: 300 });
+    const form = h('div.dispute', h('b', 'Record a dispute'),
+      h('p.small', 'For a car that left with the wrong box and came back. The box brought back goes back in stock; the box given should be the one on their order.'),
+      h('div.row', ret, giv), note,
+      h('button.sm', { onclick: async () => {
+        if (!ret.value.trim() && !giv.value.trim() && !note.value.trim()) return toast('Fill in at least one box or what happened');
+        try { await addDispute(o.id, { returned: ret.value.trim(), given: giv.value.trim(), note: note.value.trim() }, ctx.user); toast('Dispute recorded'); }
+        catch (e) { toast('Not saved: ' + e.message, 5000); }
+      } }, 'Save'));
+    return h('div', list.length ? h('div', h('b', 'Disputes'), h('ul', list)) : null, form);
+  }
   const openLog = new Set(); // expanded rows survive live refreshes
   function logDetail(o) {
     const a = asDate(o.checkinAt), d = asDate(o.doneAt), x = asDate(o.cancelledAt);
@@ -115,6 +135,7 @@ export function adminView(ctx) {
         `Checked in ${when(a)}${o.checkinName ? ' by ' + o.checkinName : ''}.`,
         d ? ` Marked loaded on the pickup screen ${when(d)}${o.doneName ? ' (signed in there: ' + o.doneName + ')' : ''}, wait ${fmtDur((d - a) / 1000)}.` : '',
         x ? ` Cancelled ${when(x)}.` : ''),
+      o.status === 'done' ? disputeBox(o) : null,
       h('p.small', 'Box details are read from the customer list as it is now; re-uploading the list changes them. The pickup screen name is whoever is signed in on the iPad, not necessarily who loaded the car.')));
   }
 

@@ -23,7 +23,7 @@ Comments column (owner's sample sheet has no Notes column yet — add one and re
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
 (scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards
 down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
-and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) for mistakes.
+and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) for 12 s only — a wrong tap.
 **Admin** (Google sign-in; owner = first to claim): live dashboard (boxes due / collected / at pickup / remaining,
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV; donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
@@ -31,9 +31,10 @@ ticking each second with the pickup border colours; **Spare turkeys** tile → "
 (available, reserved, at pickup, gone) + CSV. **Assign** reserves a spare for a listed or new customer (+ optional
 Needs paying); then it's an ordinary box on their order — details in `docs/HANDOVER.md` → Spare turkeys), Log
 (fix any car; tap a row → each box with weight boxed/ordered from the list, who checked in/loaded and when, for
-disputes; CSV has the same; Cancel (only on cars still waiting) and Back to queue confirms list Identifier, Customer, Boxes, Extras (`orderSummary` in ui.js); Back to queue = undo a
-mistaken Loaded and wipes when it was marked — keeping that would need a rules change; "loaded" name = whoever is signed in on
-the one pickup iPad, NOT who loaded the car — owner 19 Dec: so it can't show where a mistake happened), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
+disputes; CSV has the same; Cancel (only on cars still waiting) and confirm lists Identifier, Customer, Boxes, Extras (`orderSummary` in ui.js); **Loaded is final** (owner 19 Dec: no Back to
+queue in admin; pickup Undo only within 12 s for a wrong tap) — a later dispute (usually the wrong box picked up) is
+recorded on the loaded order: **Record a dispute** → box brought back (back in stock), box given, note → `disputes[]`;
+records need no other change; "loaded" name = whoever is signed in on the one pickup iPad, NOT who loaded the car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **Not on the list** → check-in can't fix it: name + vehicle → **Alert admin** (`alerts/{id}`); admins get a big red
 banner on every screen with a ping (`src/alerts.js`) until "Dealt with"; check-in sees "Waiting for admin / Dealt with".

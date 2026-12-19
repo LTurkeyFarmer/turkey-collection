@@ -2,7 +2,7 @@
 // Collections: settings/app, staff/{uid}, requests/{uid}, customers/{meta|c0..cN}, orders/{id}, seasons/{year}.
 // See docs/HANDOVER.md. Every order carries season (year) and test (made in test mode) so years can be compared.
 import {
-  doc, collection, query, where, orderBy, limitToLast, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction,
+  doc, collection, query, where, orderBy, limitToLast, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction, arrayUnion,
 } from 'firebase/firestore';
 import { db } from './fb.js';
 import { docsOf, asDate } from './ui.js';
@@ -120,6 +120,9 @@ export const completeOrder = (id, user) => updateDoc(doc(db, 'orders', id), {
   status: 'done', doneAt: serverTimestamp(), doneBy: user.uid, doneName: (user.displayName || '').slice(0, 100),
 });
 export const undoComplete = (id) => updateDoc(doc(db, 'orders', id), { status: 'queued', doneAt: null, doneBy: null, doneName: null });
+/** Admin: record a dispute on a loaded car (wrong box handed out, swapped later). Kept on the order for the record. */
+export const addDispute = (id, d, user) => updateDoc(doc(db, 'orders', id),
+  { disputes: arrayUnion({ returned: d.returned || '', given: d.given || '', note: d.note || '', at: Timestamp.now(), by: user.uid, name: user.displayName || '' }) });
 export const cancelOrder = (id, user) => updateDoc(doc(db, 'orders', id), { status: 'cancelled', cancelledAt: serverTimestamp(), cancelledBy: user.uid });
 export const restoreOrder = (id) => updateDoc(doc(db, 'orders', id), { status: 'queued', cancelledAt: deleteField(), cancelledBy: deleteField() });
 /** All real (non-test) orders of every year + year summaries, for the Years tab. Read once, not live. */

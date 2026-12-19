@@ -78,6 +78,8 @@ export const createOrder = async function (o, user) {
 const patch = (id, p) => { if (state.orders[id]) { Object.assign(state.orders[id], p); save(); } };
 export const completeOrder = async (id, user) => patch(id, { status: 'done', doneAt: now(), doneBy: user.uid, doneName: user.displayName });
 export const undoComplete = async (id) => patch(id, { status: 'queued', doneAt: null, doneBy: null, doneName: null });
+export const addDispute = async (id, d, user) => { const o = state.orders[id]; if (!o) return;
+  patch(id, { disputes: [...(o.disputes || []), { returned: d.returned || '', given: d.given || '', note: d.note || '', at: now(), by: user.uid, name: user.displayName || '' }] }); };
 export const cancelOrder = async (id, user) => patch(id, { status: 'cancelled', cancelledAt: now(), cancelledBy: user.uid });
 export const restoreOrder = async (id) => patch(id, { status: 'queued', cancelledAt: null, cancelledBy: null });
 const season = () => new Date().getFullYear();
