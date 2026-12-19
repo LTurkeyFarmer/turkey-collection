@@ -19,7 +19,7 @@ who park up and go to the shop before joining the queue.
 Picked customer shows an **order check**: box(es) + extras, turkey weight ordered / boxed (with "x kg under/over";
 weights are per spreadsheet row = per customer, not per box) and the boss's notes from the sheet's Notes / Note /
 Comments column. Owner's sheet has no Notes, Phone or Email column yet (19 Dec) — add them (headers: Phone / Mobile /
-Tel / Contact Number; Email / E-mail; leading 0 lost by Excel is restored) and re-upload BEFORE assigning spares.
+Tel / Contact Number; Email / E-mail; a number typed without spaces loses its 0 in Excel — restored) and re-upload BEFORE assigning spares.
 "Recent check-ins" lists only cars still waiting (and cancelled ones, to put back) — loaded cars drop off.
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
 (scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards
@@ -128,7 +128,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
   spare / extra"). Order check still shows the extra unmarked; a small "already sent" label would avoid confusion.
-- Before the day: real-device rehearsal in test mode, then Admin → Settings → **Finish testing** (not confirmed).
+- Before the day (owner's plan 19 Dec): rehearse on the LIVE app in test mode with the made-up 600-box sample sheet
+  (not in the repo) → **Finish testing** → re-upload the REAL list (with Phone/Email/Notes) → then assign spares. Not confirmed.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
 - Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,
