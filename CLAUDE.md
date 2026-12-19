@@ -28,13 +28,8 @@ and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) 
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV; donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
 ticking each second with the pickup border colours; **Spare turkeys** tile → "See list" opens box / weight / status
-(available, reserved, at pickup, gone) + CSV ("Spare turkeys" in the Extras box opens it too). **Assign** reserves a
-spare for a customer on the list or a **new customer** (first + surname), optional **Needs paying**; stored on
-`customers/meta.spares` (`assignedTo` id|null, `assignedName/First/Surname`, `needsPaying`; no rule change).
-**Unassign** undoes it. Then it's just an order (owner, 19 Dec): `withReservedSpares()` makes the spare an ordinary
-box on the customer (new customers appear in check-in search); pickup shows a normal box, no "spare", no name; gate
-sees "Needs paying — send to the shop" + a confirm on Send. Stats count spare numbers on orders as spares. Re-upload
-of the customer list wipes reservations), Log
+(available, reserved, at pickup, gone) + CSV. **Assign** reserves a spare for a listed or new customer (+ optional
+Needs paying); then it's an ordinary box on their order — details in `docs/HANDOVER.md` → Spare turkeys), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **Not on the list** → check-in can't fix it: name + vehicle → **Alert admin** (`alerts/{id}`); admins get a big red

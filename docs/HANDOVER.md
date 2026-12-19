@@ -43,3 +43,15 @@ iPhone export `_chat.txt` inside the zip: `[19/12/2026, 06:35:33] David: ATC 45`
 - Pickup: `src/pickup.js`. Top three cards + queue; colours updated every second without re-rendering (taps never
   lost); `Start` overlay unlocks audio + Wake Lock; local "Just loaded" list with Undo.
 - Admin: `src/admin.js` + `src/dashboard.js`.
+
+## Spare turkeys (19 Dec 2026)
+- Admin → dashboard → Spare turkeys tile "See list" (or "Spare turkeys" in the Extras box): box, weight, status
+  (available / reserved / at pickup / gone), CSV.
+- **Assign** reserves a spare for a customer on the list or a **new customer** (first + surname), optional **Needs
+  paying**. Stored on `customers/meta.spares` (`assignedTo` id|null, `assignedName/First/Surname`, `needsPaying`);
+  admins may write customers, so no rule change. **Unassign** undoes it. Only admin assigns; check-in refuses a spare
+  number typed into "Add a box or extra".
+- Then it's just an order: `withReservedSpares()` (parse.js) makes the spare an ordinary box on the customer and adds
+  new customers to check-in search. Pickup shows a normal box, no "spare", no name. Check-in shows "Needs paying —
+  send them to the shop" and asks "Have they paid?" on Send. Stats count spare numbers on orders as spares.
+- Re-uploading the customer list replaces `meta.spares`, so it wipes reservations: upload first, then assign.
