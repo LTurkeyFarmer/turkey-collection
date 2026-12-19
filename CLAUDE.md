@@ -8,9 +8,12 @@ Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mos
 WhatsApp group between the gate and the pickup team:
 **Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…; no placeholder text, owner's choice) → Enter →
 surname or first name (names only; address is a backup search used only when no name matches; box numbers not
-searched; address shown under results only when several share a name or it was found by address) → Enter picks a single match → boxes + extras (Beef, Lamb…)
-come from the sheet already ticked (several boxes + extras per customer: one item per
+searched; address shown under results only when several share a name or it was found by address) → Enter picks a single match → all boxes + extras (Beef, Lamb…)
+on the order go (no untick: the gate never removes items, owner 19 Dec; boxes already collected/at pickup are left
+out automatically and marked in the order check) (several boxes + extras per customer: one item per
 "Box Number" column, or several in one cell split on `,` `&` `/`) → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+**Clear** (top right of the Vehicle card, away from Send) wipes vehicle, search and picked customer — for customers
+who park up and go to the shop before joining the queue.
 Picked customer shows an **order check**: box(es) + extras, turkey weight ordered / boxed (with "x kg under/over";
 weights are per spreadsheet row = per customer, not per box) and the boss's notes from the sheet's Notes / Note /
 Comments column (owner's sample sheet has no Notes column yet — add one and re-upload, before real check-ins).

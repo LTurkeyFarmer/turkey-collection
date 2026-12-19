@@ -80,6 +80,7 @@ nav.views a.on { background:#fff; color:var(--ink); box-shadow:0 0 0 1px var(--l
 
 /* Check-in */
 .checkin { max-width:640px; }
+.vhead { margin:0 0 .4em; } .vhead h2 { margin:0; }
 input.reg { font-size:2em; font-weight:700; letter-spacing:.15em; text-transform:uppercase; text-align:center; }
 .results { display:flex; flex-direction:column; gap:.4em; margin-top:.6em; }
 button.result { text-align:left; background:#fff; color:var(--ink); border:1px solid var(--line-strong); font-weight:400; display:block; width:100%; }
