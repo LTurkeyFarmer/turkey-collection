@@ -1,0 +1,155 @@
+// Check-in page (phone or tablet at the gate): vehicle marker -> find customer -> tick boxes -> Send to pickup.
+import { h, mount, toast, fmtTime } from './ui.js';
+import { watchCustomers, watchOrders, createOrder, cancelOrder, restoreOrder } from './data.js';
+import { searchCustomers, fullName, boxKey, isNumberBox, niceExtra } from './parse.js';
+import { topbar } from './chrome.js';
+
+export function checkinView(ctx) {
+  let customers = [], spares = [], orders = [], sel = null, manual = false, sending = false;
+  const st = { reg: '', q: '', boxes: new Set(), extras: new Set(), added: [], note: '', manualName: '' };
+
+  const regIn = h('input.reg', { placeholder: 'e.g. ATC', maxLength: 12, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false,
+    oninput: () => { st.reg = regIn.value.toUpperCase().trim(); regIn.value = regIn.value.toUpperCase(); renderSend(); } });
+  const qIn = h('input', { type: 'search', placeholder: 'Surname (or first name, address, box no.)', autocomplete: 'off', spellcheck: false,
+    oninput: () => { st.q = qIn.value; renderResults(); } });
+  const results = h('div.results'), picked = h('div.picked'), sendBox = h('div.sendbox'), recent = h('div.list');
+  const findCard = h('section.card', h('h2', '2. Customer'), qIn, h('button.link', { onclick: () => { manual = true; sel = null; renderPicked(); } }, 'Not on the list?'), results);
+
+  // Per-box status from orders: 'done' | 'queued'
+  const boxState = () => {
+    const m = new Map();
+    for (const o of orders) {
+      if (o.status === 'cancelled') continue;
+      for (const b of [...(o.boxes || []), ...(o.spareBoxes || [])]) if (m.get(b) !== 'done') m.set(b, o.status);
+    }
+    return m;
+  };
+  const custOrders = (c) => orders.filter((o) => o.customerId === c.id && o.status !== 'cancelled');
+  const statusBadge = (c) => {
+    const os = custOrders(c);
+    if (!os.length) return null;
+    const done = os.filter((o) => o.status === 'done');
+    const bs = boxState();
+    const all = c.boxes.every((b) => bs.get(b) === 'done');
+    if (done.length && all) return h('span.badge.done', `Collected ${fmtTime(done[done.length - 1].doneAt)}`);
+    if (os.some((o) => o.status === 'queued')) return h('span.badge.queued', 'Waiting at pickup');
+    return h('span.badge.part', 'Part collected');
+  };
+
+  function renderResults() {
+    results.replaceChildren();
+    if (sel || manual) return;
+    if (!customers.length) { results.append(h('p.warn', 'No customer list yet — an admin needs to upload it.')); return; }
+    const found = searchCustomers(customers, st.q);
+    if (st.q && !found.length) results.append(h('p.hint', 'No match. Try fewer letters, or use "Not on the list?".'));
+    for (const c of found) {
+      results.append(h('button.result', { onclick: () => pick(c) },
+        h('div.rname', h('b', c.surname), ' ', c.first, statusBadge(c)),
+        c.address && h('div.small', c.address),
+        h('div.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((e) => h('span.chip.extra', e)))));
+    }
+  }
+
+  function pick(c) {
+    sel = c; manual = false;
+    const bs = boxState();
+    st.boxes = new Set(c.boxes.filter((b) => !bs.has(b))); // not already collected / queued
+    st.extras = new Set(custOrders(c).length ? [] : c.extras);
+    st.added = [];
+    renderPicked(); renderResults();
+  }
+
+  function addBox(v) {
+    const raw = String(v || '').trim();
+    if (!raw) return;
+    if (!isNumberBox(raw)) { st.added.push({ extra: niceExtra(raw) }); renderPicked(); return; }
+    const k = boxKey(raw);
+    if (spares.some((s) => s.box === k)) st.added.push({ box: k, spare: true });
+    else {
+      const owner = customers.find((c) => c.boxes.includes(k));
+      if (owner && owner !== sel && !confirm(`Box ${k} belongs to ${fullName(owner)}. Send it with this car anyway?`)) return;
+      if (!owner && !confirm(`Box ${k} is not on the list. Add it anyway?`)) return;
+      st.added.push({ box: k });
+    }
+    renderPicked();
+  }
+
+  function renderPicked() {
+    picked.replaceChildren();
+    findCard.hidden = !!(sel || manual);
+    if (!sel && !manual) { renderSend(); return; }
+    const toggle = (set, k) => h('button.toggle' + (set.has(k) ? '.on' : ''), { onclick: () => { set.has(k) ? set.delete(k) : set.add(k); renderPicked(); } }, set.has(k) ? '✓ ' : '', k);
+    const bs = boxState();
+    const addIn = h('input', { placeholder: 'Box no. (spare / extra)', inputMode: 'text', onkeydown: (e) => { if (e.key === 'Enter') { addBox(addIn.value); } } });
+    const noteIn = h('input', { placeholder: 'Note for pickup (optional)', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } });
+    picked.append(h('section.card.selected',
+      h('div.row.space', h('h2', '2. Customer'), h('button.link', { onclick: () => { sel = null; manual = false; renderPicked(); renderResults(); qIn.focus(); } }, 'Change')),
+      sel ? [h('div.selname', fullName(sel), statusBadge(sel)), sel.address && h('div.small', sel.address), sel.notes && h('div.note', sel.notes)]
+        : h('input', { placeholder: 'Customer name', value: st.manualName, oninput: (e) => { st.manualName = e.target.value; renderSend(); } }),
+      h('h3', '3. Tick what goes in this car'),
+      h('div.chips',
+        sel?.boxes.map((b) => h('span', toggle(st.boxes, b), bs.get(b) === 'done' ? h('span.small', ' already collected') : bs.get(b) === 'queued' ? h('span.small', ' already at pickup') : null)),
+        sel?.extras.map((e) => toggle(st.extras, e)),
+        st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, '✕ ', a.extra || a.box, a.spare ? ' (spare)' : ''))),
+      h('div.row', addIn, h('button.sm.ghost', { onclick: () => addBox(addIn.value) }, 'Add')),
+      noteIn));
+    renderSend();
+  }
+
+  function itemsNow() {
+    const boxes = [...st.boxes, ...st.added.filter((a) => a.box && !a.spare).map((a) => a.box)];
+    const spareBoxes = st.added.filter((a) => a.spare).map((a) => a.box);
+    const extras = [...st.extras, ...st.added.filter((a) => a.extra).map((a) => a.extra)];
+    return { boxes: [...new Set(boxes)], spareBoxes: [...new Set(spareBoxes)], extras: [...new Set(extras)] };
+  }
+
+  function renderSend() {
+    sendBox.replaceChildren();
+    if (!sel && !manual) return;
+    const it = itemsNow();
+    const n = it.boxes.length + it.spareBoxes.length + it.extras.length;
+    const ok = st.reg && n && (sel || st.manualName.trim());
+    const summary = [it.boxes.join(', '), it.spareBoxes.map((b) => b + ' (spare)').join(', '), it.extras.join(', ')].filter(Boolean).join(' · ');
+    sendBox.append(...[
+      !st.reg && h('p.warn', 'Enter the vehicle marker (1) first.'),
+      h('button.send', { disabled: !ok || sending, onclick: send }, ok ? `Send to pickup → ${st.reg}: ${summary}` : 'Send to pickup')].filter(Boolean));
+  }
+
+  async function send() {
+    const it = itemsNow();
+    if (sel && custOrders(sel).length && !confirm(`${fullName(sel)} has already been checked in. Send another car for them?`)) return;
+    sending = true; renderSend();
+    try {
+      await createOrder({ reg: st.reg, customerId: sel?.id || null, customerName: sel ? fullName(sel) : st.manualName.trim(), address: sel?.address || '', ...it, note: st.note.trim() }, ctx.user);
+      toast(`Sent ${st.reg} to pickup`);
+      Object.assign(st, { reg: '', q: '', boxes: new Set(), extras: new Set(), added: [], note: '', manualName: '' });
+      sel = null; manual = false; regIn.value = ''; qIn.value = '';
+      renderPicked(); renderResults(); regIn.focus();
+    } catch (e) { toast('Not sent: ' + e.message, 5000); } finally { sending = false; renderSend(); }
+  }
+
+  function renderRecent() {
+    const last = orders.slice(-12).reverse();
+    recent.replaceChildren(...(last.length ? last.map((o) => h('div.card.mini' + (o.status === 'cancelled' ? '.cancelled' : ''),
+      h('div.row.space',
+        h('b.regtag', o.reg), h('span', o.customerName),
+        h('span.small', fmtTime(o.checkinAt)),
+        o.status === 'done' ? h('span.badge.done', `Loaded ${fmtTime(o.doneAt)}`) : o.status === 'queued' ? h('span.badge.queued', 'Waiting') : h('span.badge', 'Cancelled')),
+      h('div.chips', (o.boxes || []).map((b) => h('span.chip.box', b)), (o.spareBoxes || []).map((b) => h('span.chip.box', b + ' spare')), (o.extras || []).map((e) => h('span.chip.extra', e))),
+      o.status === 'queued' && h('button.link', { onclick: () => confirm(`Cancel ${o.reg} (${o.customerName})? It disappears from the pickup screen.`) && cancelOrder(o.id, ctx.user) }, 'Cancel — sent by mistake'),
+      o.status === 'cancelled' && h('button.link', { onclick: () => restoreOrder(o.id) }, 'Put back in the queue')))
+      : [h('p.hint', 'Nothing sent yet.')]));
+  }
+
+  mount(h('div.app.checkin', topbar(ctx, 'Check-in'),
+    h('section.card', h('h2', '1. Vehicle'), regIn, h('div.chips', ['BIKE', 'WALK'].map((x) => h('button.sm.ghost', { onclick: () => { regIn.value = x; st.reg = x; renderSend(); qIn.focus(); } }, x)))),
+    findCard, picked, sendBox,
+    h('h2', 'Recent check-ins'), recent));
+
+  const offs = [
+    watchCustomers((d) => { customers = d.customers; spares = d.spares; renderResults(); }, (e) => toast(e.message)),
+    watchOrders((o) => { orders = o; renderRecent(); if (!sel && !manual) renderResults(); }, (e) => toast(e.message)),
+  ];
+  regIn.focus();
+  return () => offs.forEach((f) => f());
+}

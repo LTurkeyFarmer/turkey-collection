@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp } from '../src/parse.js';
+
+// Same shape as the owner's sample spreadsheet (Dec 2026), plus test boxes used in the sample chat.
+const rows = [
+  ['Name', 'Surname', 'Address', 'Weight Ordered', 'Weight Boxed', 'Box Number', 'Box Number', 'Box Number'],
+  ['David', 'Smith', '1 Acacia Drive', 6, 6.3, 127, null, null],
+  ['John', 'Smith', '26 Bogdan Road', 8, 8.2, 462, 'Beef', null],
+  ['Sarah', 'Jones', '118 Fjord Way', 4, 3.9, 25, 16, 8],
+  ['Anthony', 'Davies', '26 Saddleback Farm', 5, 5.5, 230, 20, null],
+  ['Amy', 'Test', 'x', 5, 5, 45, null, null],
+  ['Ken', 'Test', 'x', 5, 5, 65, 'Beef', null],
+  ['Bea', 'Test', 'x', 5, 5, 56, 34, null],
+  ['Spare', null, null, null, 7.3, 66, null, null],
+  ['Spare', null, null, null, 4.8, 178, null, null],
+  ['Spare', null, null, null, 3.9, 113, null, null],
+  [null, null, null, null, null, null, null, null],
+];
+
+test('reads the spreadsheet: customers, extras, spares', () => {
+  const { customers, spares, problems } = parseCustomerRows(rows);
+  assert.equal(customers.length, 7);
+  assert.equal(spares.length, 3);
+  assert.deepEqual(customers[1].boxes, ['462']);
+  assert.deepEqual(customers[1].extras, ['Beef']);
+  assert.deepEqual(customers[2].boxes, ['25', '16', '8']);
+  assert.deepEqual(problems, []);
+});
+
+test('flags duplicate box numbers', () => {
+  const { problems } = parseCustomerRows([...rows, ['Dup', 'Box', '', 1, 1, 127]]);
+  assert.match(problems[0], /Box 127/);
+});
+
+test('reads the iPhone chat export', () => {
+  const msgs = parseWhatsApp(readFileSync(new URL('./fixtures/sample_chat.txt', import.meta.url), 'utf8'));
+  assert.equal(msgs.length, 5);
+  assert.equal(msgs[0].text, 'ATC 45');
+  assert.equal(msgs[0].at.getHours(), 6);
+  assert.equal(msgs[0].at.getSeconds(), 33);
+});
+
+test('reads an Android chat export line', () => {
+  const msgs = parseWhatsApp('19/12/2026, 14:05 - Jo: KCF 65\n19/12/2026, 2:06 pm - Jo: BAD 56');
+  assert.equal(msgs.length, 2);
+  assert.equal(msgs[1].at.getHours(), 14);
+});
+
+test('chat -> pickups -> stats; ambiguous Beef is flagged', () => {
+  const { customers, spares } = parseCustomerRows(rows);
+  const txt = readFileSync(new URL('./fixtures/sample_chat.txt', import.meta.url), 'utf8');
+  const p = pickupsFromChat(txt, customers, spares);
+  assert.equal(p.length, 5);
+  assert.deepEqual(p[2].boxes, ['56', '34']);
+  const beef = p.find((x) => x.reg === 'GXD');
+  assert.equal(beef.extras[0].customerId, null); // two customers have Beef
+  assert.match(beef.issues.join(), /whose/);
+  const bike = p.find((x) => x.reg === 'BIKE');
+  assert.match(bike.issues.join(), /87/);
+  const s = computeStats(customers, spares, p);
+  assert.equal(s.due, 11);
+  assert.equal(s.collected, 4); // 45, 65, 56, 34
+  assert.equal(s.customers.done, 2); // Amy, Bea (Ken still owes Beef)
+  assert.deepEqual(s.unknownBoxes, ['87']);
+});
+
+test('box number + Beef on one line pins the beef to that customer; CANCEL removes', () => {
+  const { customers, spares } = parseCustomerRows(rows);
+  const txt = '[19/12/2026, 10:00:00] D: GXD 462 Beef\n[19/12/2026, 10:01:00] D: ABC 66\n[19/12/2026, 10:02:00] D: CANCEL 66';
+  const p = pickupsFromChat(txt, customers, spares);
+  assert.equal(p[0].extras[0].customerId, 'r3');
+  const s = computeStats(customers, spares, p);
+  assert.equal(s.extras.Beef.gone, 1);
+  assert.equal(s.spares.gone, 0);
+  assert.equal(s.customers.done, 1);
+});
+
+test('search: surname first, duplicates show both', () => {
+  const { customers } = parseCustomerRows(rows);
+  const r = searchCustomers(customers, 'smi');
+  assert.equal(r.length, 2);
+  assert.equal(searchCustomers(customers, 'smith john')[0].first, 'John');
+  assert.equal(searchCustomers(customers, '230')[0].surname, 'Davies');
+});

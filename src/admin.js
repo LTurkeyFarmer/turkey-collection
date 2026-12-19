@@ -1,0 +1,195 @@
+// Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
+import { h, mount, toast, fmtTime, fmtDur, asDate, download, plural } from './ui.js';
+import {
+  demo, resetDemo, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, deleteAllOrders, orderToPickup,
+  completeOrder, undoComplete, cancelOrder, restoreOrder, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
+} from './data.js';
+import { parseCustomerRows, computeStats, pickupsFromChat, toCSV, fullName } from './parse.js';
+import { dashboard } from './dashboard.js';
+import { topbar } from './chrome.js';
+import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
+
+const TABS = [['dash', 'Dashboard'], ['log', 'Log'], ['customers', 'Customers'], ['whatsapp', 'WhatsApp import'], ['staff', 'Staff'], ['settings', 'Settings']];
+const ROLE_NAMES = { checkin: 'Check-in', pickup: 'Pickup', admin: 'Admin' };
+
+export function adminView(ctx) {
+  let tab = sessionStorage.getItem('adminTab') || 'dash';
+  let customers = [], spares = [], meta = null, orders = [], settings = null, staff = [], requests = [];
+  let waResult = null, preview = null;
+  const body = h('div.tabbody');
+  const tabs = h('nav.tabs');
+  const root = h('div.app.admin', topbar(ctx, 'Admin'), tabs, body);
+
+  function renderTabs() {
+    tabs.replaceChildren(...TABS.map(([k, label]) => h('button' + (k === tab ? '.on' : ''), { onclick: () => { tab = k; sessionStorage.setItem('adminTab', k); render(); } },
+      label, k === 'staff' && requests.length ? h('span.dot', requests.length) : null)));
+  }
+  function render() {
+    renderTabs();
+    const scrollY = window.scrollY;
+    body.replaceChildren(({ dash, log, customers: custTab, whatsapp, staff: staffTab, settings: settingsTab })[tab]());
+    window.scrollTo(0, scrollY);
+  }
+
+  const dash = () => {
+    if (!customers.length) return h('p.hint', 'Upload the customer list first (Customers tab).');
+    return h('div', dashboard(computeStats(customers, spares, orders.map(orderToPickup)), { live: true }),
+      h('div.row', h('button.ghost', { onclick: exportLog }, 'Download full log (CSV)')));
+  };
+
+  function exportLog() {
+    const rows = [['Checked in', 'Vehicle', 'Customer', 'Address', 'Boxes', 'Spare boxes', 'Extras', 'Note', 'Status', 'Loaded at', 'Wait (min)', 'Checked in by', 'Loaded by']];
+    for (const o of orders) {
+      const a = asDate(o.checkinAt), d = asDate(o.doneAt);
+      rows.push([a?.toLocaleString('en-GB'), o.reg, o.customerName, o.address, (o.boxes || []).join(' '), (o.spareBoxes || []).join(' '), (o.extras || []).join(' '),
+        o.note, o.status, d?.toLocaleString('en-GB') || '', a && d ? ((d - a) / 60000).toFixed(1) : '', o.checkinName, o.doneName || '']);
+    }
+    download(`collection-log-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows));
+  }
+
+  const log = () => {
+    if (!orders.length) return h('p.hint', 'No cars checked in yet.');
+    const list = [...orders].reverse();
+    return h('div', h('div.row', h('button.ghost.sm', { onclick: exportLog }, 'Download (CSV)'), h('span.small', plural(orders.length, 'car'))),
+      h('table.tbl.log', h('thead', h('tr', ['In', 'Vehicle', 'Customer', 'Items', 'Status', 'Wait', ''].map((x) => h('th', x)))),
+        h('tbody', list.map((o) => {
+          const a = asDate(o.checkinAt), d = asDate(o.doneAt);
+          return h('tr' + (o.status === 'cancelled' ? '.cancelled' : ''),
+            h('td', fmtTime(a, true)), h('td', h('b', o.reg)), h('td', o.customerName, o.note ? h('div.small', '📝 ' + o.note) : null),
+            h('td', [...(o.boxes || []), ...(o.spareBoxes || []).map((b) => b + ' (spare)'), ...(o.extras || [])].join(', ')),
+            h('td', o.status === 'done' ? `Loaded ${fmtTime(d)}` : o.status === 'queued' ? 'Waiting' : 'Cancelled'),
+            h('td', d ? fmtDur((d - a) / 1000) : o.status === 'queued' ? fmtDur((Date.now() - a) / 1000) : ''),
+            h('td.actions',
+              o.status === 'queued' && [h('button.sm', { onclick: () => completeOrder(o.id, ctx.user) }, 'Loaded'), h('button.sm.ghost', { onclick: () => confirm(`Cancel ${o.reg}?`) && cancelOrder(o.id, ctx.user) }, 'Cancel')],
+              o.status === 'done' && h('button.sm.ghost', { onclick: () => undoComplete(o.id) }, 'Back to queue'),
+              o.status === 'cancelled' && h('button.sm.ghost', { onclick: () => restoreOrder(o.id) }, 'Restore')));
+        }))));
+  };
+
+  async function readSheet(file) {
+    if (/\.csv$/i.test(file.name)) {
+      const text = await file.text();
+      return text.replace(/\r/g, '').split('\n').map((line) => {
+        const out = []; let cur = '', q = false;
+        for (let i = 0; i < line.length; i++) {
+          const c = line[i];
+          if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+          else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;
+        }
+        out.push(cur); return out;
+      });
+    }
+    const { default: readXlsx } = await import('read-excel-file');
+    return readXlsx(file);
+  }
+
+  const custTab = () => {
+    const input = h('input', { type: 'file', accept: '.xlsx,.csv', onchange: async () => {
+      const f = input.files[0]; if (!f) return;
+      try { preview = { ...parseCustomerRows(await readSheet(f)), fileName: f.name }; } catch (e) { preview = null; toast(e.message, 6000); }
+      render();
+    } });
+    const live = orders.filter((o) => o.status !== 'cancelled').length;
+    return h('div',
+      meta ? h('p', h('b', plural(meta.count, 'customer')), `, ${plural(customers.reduce((a, c) => a + c.boxes.length, 0), 'box', 'boxes')}, ${plural(spares.length, 'spare')} — from "${meta.fileName}", uploaded ${fmtTime(meta.uploadedAt)}${meta.uploadedBy ? ' by ' + meta.uploadedBy : ''}.`)
+        : h('p.warn', 'No customer list uploaded yet.'),
+      h('section.card', h('h3', 'Upload / replace the customer list'),
+        h('p.small', 'Excel (.xlsx) or CSV. Needs columns Name, Surname, Address and one or more "Box Number" columns. Numbers are boxes; words like Beef or Lamb are extras. Rows named "Spare" are spare boxes.'),
+        input,
+        preview && h('div.preview',
+          h('p', h('b', `${plural(preview.customers.length, 'customer')}, ${plural(preview.customers.reduce((a, c) => a + c.boxes.length, 0), 'box', 'boxes')}, ${plural(preview.spares.length, 'spare')}`)),
+          preview.problems.length ? h('div.warnbox', h('b', `${plural(preview.problems.length, 'problem')} — fix in the spreadsheet if they matter:`), h('ul', preview.problems.slice(0, 30).map((p) => h('li', p)))) : h('p', '✓ No problems found.'),
+          live ? h('p.warn', `${plural(live, 'car')} already checked in. Replacing the list keeps them, matched by spreadsheet row — only replace if rows have not moved.`) : null,
+          h('div.row', h('button', { onclick: async () => {
+            if (!confirm(`Replace the customer list with ${preview.customers.length} customers from "${preview.fileName}"?`)) return;
+            try { await saveCustomers(preview, preview.fileName, ctx.user); toast('Customer list saved'); preview = null; render(); } catch (e) { toast('Not saved: ' + e.message, 6000); }
+          } }, 'Save this list'), h('button.ghost', { onclick: () => { preview = null; render(); } }, 'Cancel')))),
+      customers.length ? h('details', h('summary', 'Show the list'),
+        h('table.tbl', h('thead', h('tr', ['Name', 'Address', 'Boxes', 'Extras'].map((x) => h('th', x)))),
+          h('tbody', customers.map((c) => h('tr', h('td', fullName(c)), h('td', c.address), h('td', c.boxes.join(', ')), h('td', c.extras.join(', ')))),
+            spares.map((s) => h('tr.spare', h('td', 'Spare'), h('td', s.weight ? s.weight + ' kg' : ''), h('td', s.box), h('td', '')))))) : null);
+  };
+
+  const whatsapp = () => {
+    const input = h('input', { type: 'file', accept: '.zip,.txt', onchange: async () => {
+      const f = input.files[0]; if (!f) return;
+      if (!customers.length) { toast('Upload the customer list first'); return; }
+      try {
+        let txt;
+        if (/\.zip$/i.test(f.name)) {
+          const { unzipSync, strFromU8 } = await import('fflate');
+          const files = unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: (x) => /\.txt$/i.test(x.name) });
+          const name = Object.keys(files)[0];
+          if (!name) throw new Error('No chat text file in that zip. Export with "Without media".');
+          txt = strFromU8(files[name]);
+        } else txt = await f.text();
+        const pickups = pickupsFromChat(txt, customers, spares);
+        waResult = { name: f.name, pickups, stats: computeStats(customers, spares, pickups) };
+      } catch (e) { toast(e.message, 6000); }
+      render();
+    } });
+    const r = waResult;
+    const issues = r ? r.pickups.filter((p) => p.issues.length) : [];
+    return h('div',
+      h('section.card', h('h3', 'Import a WhatsApp chat export'),
+        h('p.small', 'The fallback if the group chat was used instead of this app. In WhatsApp on a phone: open the group → tap its name → Export chat → Without media. Send the .zip here. Nothing is saved — it only builds the stats below from the current customer list.'),
+        input),
+      r && h('div',
+        h('p', h('b', r.name), `: ${plural(r.pickups.length, 'message')} read.`),
+        issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
+          h('table.tbl', h('tbody', issues.map((p) => h('tr', h('td', fmtTime(p.at, true)), h('td', p.text), h('td', p.issues.join('; '))))))) : h('p', '✓ Every message understood.'),
+        dashboard(r.stats, { live: false, title: 'From the WhatsApp export' }),
+        h('button.ghost', { onclick: () => download('whatsapp-pickups.csv', toCSV([['Time', 'Vehicle', 'Boxes', 'Spare boxes', 'Extras', 'Customers', 'Message', 'Problems'],
+          ...r.pickups.map((p) => [p.at.toLocaleString('en-GB'), p.reg, p.boxes.join(' '), p.spareBoxes.join(' '), p.extras.map((e) => e.item).join(' '),
+            p.customerIds.map((id) => fullName(customers.find((c) => c.id === id) || {})).join('; '), p.text, p.issues.join('; ')])])) }, 'Download as CSV')));
+  };
+
+  const staffTab = () => h('div',
+    h('h3', 'Waiting to be let in'),
+    requests.length ? requests.map((r) => {
+      const sel = h('select', ['checkin', 'pickup', 'admin'].map((x) => h('option', { value: x }, ROLE_NAMES[x])));
+      return h('div.card.row.space', h('b', r.name), sel,
+        h('button.sm', { onclick: () => letIn(r, sel.value).then(() => toast(`${r.name} let in`)) }, 'Let in'),
+        h('button.sm.ghost', { onclick: () => rejectRequest(r.id) }, 'No'));
+    }) : h('p.hint', 'Nobody waiting. Staff open the app link, sign in with Google, and appear here.'),
+    h('h3', 'Staff'),
+    staff.length ? staff.map((s) => {
+      const sel = h('select', { onchange: () => setRole(s.id, sel.value) }, ['checkin', 'pickup', 'admin'].map((x) => h('option', { value: x, selected: s.role === x }, ROLE_NAMES[x])));
+      return h('div.card.row.space', h('b', s.name), sel, h('button.sm.ghost', { onclick: () => confirm(`Remove ${s.name}?`) && removeStaff(s.id) }, 'Remove'));
+    }) : h('p.hint', 'No staff yet.'),
+    h('p.small', 'Check-in: send cars to pickup. Pickup: the iPad queue. Admin: everything, including this page. Tip: sign the pickup iPad in with one farm Google account set to Pickup.'));
+
+  const settingsTab = () => {
+    const g = h('input', { type: 'number', min: 1, max: 59, value: settings?.greenMins || DEFAULT_GREEN_MINS });
+    const a = h('input', { type: 'number', min: 2, max: 60, value: settings?.amberMins || DEFAULT_AMBER_MINS });
+    return h('div',
+      h('section.card', h('h3', 'Pickup screen colours'),
+        h('p', 'Green until ', g, ' minutes, amber until ', a, ' minutes, then red. Blue = no cars waiting.'),
+        h('button', { onclick: async () => {
+          const gv = parseInt(g.value, 10), av = parseInt(a.value, 10);
+          if (!(gv >= 1 && av > gv && av <= 60)) { toast('Amber must be more minutes than green (1–60)'); return; }
+          try { await saveTimings(gv, av); toast('Saved'); } catch (e) { toast(e.message); }
+        } }, 'Save')),
+      h('section.card.danger-zone', h('h3', 'Clear all check-ins'),
+        h('p.small', 'Deletes every car from the log and the pickup queue — use after testing, before the real day. Download the log first if you need it. The customer list is kept.'),
+        h('button.danger', { onclick: async () => {
+          if (prompt(`This deletes all ${orders.length} check-ins for good. Type DELETE to confirm.`) !== 'DELETE') return;
+          const n = await deleteAllOrders(); toast(`Deleted ${n}`);
+        } }, 'Clear all check-ins')),
+      demo && h('section.card', h('h3', 'Demo'), h('button.ghost', { onclick: () => confirm('Reset the demo data?') && resetDemo() }, 'Reset demo data')));
+  };
+
+  mount(root); render();
+  const typing = () => body.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+  const rerender = () => { if (!typing()) render(); else renderTabs(); };
+  const offs = [
+    watchCustomers((d) => { customers = d.customers; spares = d.spares; meta = d.meta; rerender(); }, (e) => toast(e.message)),
+    watchOrders((o) => { orders = o; rerender(); }, (e) => toast(e.message)),
+    watchSettings((s) => { settings = s; }),
+  ];
+  if (!demo) offs.push(watchStaff((s) => { staff = s; if (tab === 'staff') rerender(); }), watchRequests((r) => { requests = r; rerender(); }));
+  else offs.push(watchStaff((s) => { staff = s; }), watchRequests((r) => { requests = r; }));
+  // Live timers on the dashboard/log (only when nobody is typing).
+  const iv = setInterval(() => { if (tab === 'dash' || tab === 'log') rerender(); }, 15000);
+  return () => { clearInterval(iv); offs.forEach((f) => f()); };
+}

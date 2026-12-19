@@ -1,0 +1,85 @@
+# CLAUDE.md — Turkey Collection (LTurkeyFarmer/turkey-collection)
+
+Handover for the next session; a new session should need nothing else. Detail: `docs/HANDOVER.md` (records,
+data model, spec), `docs/SETUP.md` (owner's one-off Firebase/GitHub setup), `docs/BUTCHERY-PLAN.md` (2027 idea).
+
+## What it is
+Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mostly 1 per customer). Replaces the
+WhatsApp group between the gate and the pickup team:
+**Check-in** (phone at the gate): type vehicle marker (last 3 of reg, or BIKE/WALK) → search surname (first name /
+address / box no. for duplicates) → boxes + extras (Beef, Lamb…) pre-ticked from the customer list → add spare or
+other box numbers → **Send to pickup**.
+**Pickup** (iPad, landscape): front car big ("NOW"), next two smaller below, full queue down the right. Pings on a
+new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
+and the queue moves up; **Undo** bar for mistakes.
+**Admin** (Google sign-in; owner = first to claim): live dashboard (boxes due / collected / at pickup / remaining,
+spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV), Log
+(fix any car), Customers (upload .xlsx/.csv), WhatsApp import (fallback), Staff (let in + role), Settings.
+**WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
+uploaded in Admin → WhatsApp import gives the same dashboard from the customer list. Nothing saved.
+
+## Stack (copied from Farm Jobs, `LTurkeyFarmer/todolist`)
+- Static site, vanilla JS modules bundled with esbuild (`build.mjs`, code-split) → `dist/` → **GitHub Pages**:
+  https://lturkeyfarmer.github.io/turkey-collection/ (`.github/workflows/deploy.yml`).
+- **Own Firebase project** (NOT Farm Jobs' — rules are per project and would overwrite each other). Free Spark
+  plan, Google sign-in + Firestore only. Project ID: **not created yet** (see Current state).
+- `src/parse.js` pure logic (spreadsheet → customers, WhatsApp → pickups, stats) — unit tested in Node.
+- `src/data.js` switches between `data-fire.js` (Firestore) and `data-demo.js` (`?demo`: localStorage, tabs synced
+  by storage events, made-up customers). Views: `checkin.js`, `pickup.js`, `admin.js`, `dashboard.js`.
+- Roles: `settings/app.ownerUid` (one-time claim) + `staff/{uid}.role` = admin | checkin | pickup; hash routes
+  `#admin` `#checkin` `#pickup` (admins can open all three).
+- Security is all in `firestore.rules` (pickup may only mark done/undo; check-in may only create/cancel orders;
+  customer data readable by staff only).
+- Branding: Lydiard Turkeys slate blue `#4A6580` (logo/icons copied from Farm Jobs). Status colours only for waits.
+
+## Run / test / deploy
+- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 7 tests).
+- `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
+  download blocked) — runs in GitHub Actions on every push.
+- `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
+  (2 tabs: phone + iPad + admin, sample xlsx upload, sample WhatsApp zip) and saves screenshots. In Claude's
+  workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 13 checks pass (Dec 2026).
+- Deploy: push to `main` → Action runs unit + rule tests, builds, publishes Pages. Version hash + `version.json`
+  self-reload (5 min / on open).
+- Rules are NOT deployed by CI: after changing `firestore.rules`, the owner pastes it into Firebase console →
+  Firestore → Rules → Publish. Say so explicitly whenever rules change.
+
+## Current state (19 Dec 2026)
+- Code complete for v1; demo mode works. Collection day is around **Tue 22 Dec 2026**.
+- `src/config.js` still has PASTE placeholders → the live site shows "nearly ready" + link to `?demo` until the
+  owner does `docs/SETUP.md` steps 1–8 and sends the values. Then fill `firebaseConfig` + `GOOGLE_CLIENT_ID`,
+  update the registry entry (project name/ID/number), push.
+- Boss may not adopt it this year without testing → WhatsApp import is the fallback; customer list still uploaded.
+- Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`).
+
+## Decisions and why
+- Firebase + GitHub Pages like Farm Jobs (owner's choice): £0, Spark plan, staff sign in with Google; no Claude
+  accounts needed for staff.
+- Separate Firebase project from Farm Jobs (rules file is per project).
+- Customers stored as `customers/meta` + `customers/c0..cN` chunks of 250 (few reads; 1 MB doc limit), not one doc
+  per customer. Orders are one doc per car; stats computed in the browser.
+- Pickup listens to `status == 'queued'` only (small, no composite index); admin/check-in listen to all orders
+  (~600 docs, well inside 50k reads/day).
+- Box numbers are matched as text (`boxKey`): numbers are boxes, words in a box column are extras ("Beef").
+  "Spare" rows = spare boxes, counted separately (owner: box numbers unique; spares shown separately).
+- Pickup shows customer name on every card (owner: name matters for Beef etc.); extras in purple.
+- Queue is strictly first-in order; any of the top three can be marked loaded. No reordering (so no drag UI needed).
+- No "test mode" like Farm Jobs; instead Admin → Settings → Clear all check-ins (type DELETE).
+- Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
+
+## Open items
+- Owner: Firebase setup (docs/SETUP.md), then Claude fills config, pushes, updates registry.
+- Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
+- Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
+- Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,
+  dashboard matching breaks — warned in the UI. Consider matching by box number instead.
+- 2027: butchery stage (docs/BUTCHERY-PLAN.md).
+
+## Pitfalls
+- Never put the customer spreadsheet (names/addresses) in the repo — it's uploaded into Firestore only.
+- Firestore location is permanent (europe-west2). Don't enable Blaze/Storage (owner requires £0).
+- `firestore.rules` change ≠ live until published in the console.
+- `src/config.js` values are public identifiers — fine to commit. Never commit secrets or email addresses here or in
+  the registry.
+- `h()` in `src/ui.js` sets text only (never innerHTML) — keep it that way: customer data is untrusted.
+- Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.

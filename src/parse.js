@@ -1,0 +1,245 @@
+// Pure functions (no Firebase, no DOM) so they can be unit tested in Node.
+// 1. Customer spreadsheet rows -> customers.  2. WhatsApp export text -> pickups.  3. Pickups -> dashboard stats.
+
+const norm = (v) => String(v ?? '').trim();
+const lc = (v) => norm(v).toLowerCase();
+// Box ids are compared as text: "127", "Beef". Numbers like 127.0 from Excel become "127".
+export const boxKey = (v) => {
+  const s = norm(v);
+  return /^\d+(\.0+)?$/.test(s) ? String(parseInt(s, 10)) : s.toLowerCase();
+};
+export const isNumberBox = (v) => /^\d+$/.test(boxKey(v));
+// "Beef" -> "Beef" (nice casing for screens)
+export const niceExtra = (v) => { const s = norm(v); return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s; };
+
+/**
+ * rows: array of arrays (first non-empty row with "Name"/"Surname" is the header).
+ * Columns whose header contains "box" hold box numbers (numbers) or extras ("Beef", "Lamb").
+ * A row whose Name is "Spare" is a spare box. Returns { customers, spares, problems }.
+ */
+export function parseCustomerRows(rows) {
+  const problems = [];
+  const hi = rows.findIndex((r) => r && r.some((c) => /^(name|first ?name|surname)$/i.test(norm(c))));
+  if (hi < 0) throw new Error('Could not find a header row with "Name" / "Surname" in it.');
+  const head = rows[hi].map(lc);
+  const col = (...names) => head.findIndex((h) => names.some((n) => h === n || h.startsWith(n)));
+  const cFirst = col('name', 'first name', 'firstname', 'forename');
+  const cSur = col('surname', 'last name', 'lastname');
+  const cAddr = col('address');
+  const cWO = col('weight ordered');
+  const cWB = col('weight boxed');
+  const cPhone = col('phone', 'tel', 'mobile');
+  const cNotes = col('notes', 'note', 'comments');
+  const boxCols = head.map((h, i) => (/\bbox\b|box ?(no|num)/.test(h) && !h.includes('weight') ? i : -1)).filter((i) => i >= 0);
+  if (!boxCols.length) throw new Error('No "Box Number" column found.');
+  const customers = [], spares = [], seen = new Map();
+  rows.slice(hi + 1).forEach((r, k) => {
+    if (!r || r.every((c) => norm(c) === '')) return;
+    const rowNo = hi + k + 2; // spreadsheet row number, 1-based
+    const first = norm(r[cFirst]), surname = cSur >= 0 ? norm(r[cSur]) : '';
+    const items = boxCols.map((i) => r[i]).filter((v) => norm(v) !== '');
+    const boxes = items.filter(isNumberBox).map(boxKey);
+    const extras = items.filter((v) => !isNumberBox(v)).map(niceExtra);
+    const w = (c) => (c >= 0 && r[c] !== '' && r[c] != null && !isNaN(+r[c]) ? +r[c] : null);
+    for (const b of boxes) {
+      if (seen.has(b)) problems.push(`Box ${b} is on row ${seen.get(b)} and row ${rowNo}.`);
+      else seen.set(b, rowNo);
+    }
+    if (/^spare$/i.test(first)) {
+      for (const b of boxes) spares.push({ box: b, weight: w(cWB), row: rowNo });
+      if (!boxes.length) problems.push(`Row ${rowNo}: "Spare" with no box number.`);
+      return;
+    }
+    if (!first && !surname) { problems.push(`Row ${rowNo}: no name, skipped.`); return; }
+    if (!boxes.length && !extras.length) problems.push(`Row ${rowNo} (${first} ${surname}): no box number.`);
+    customers.push({
+      id: 'r' + rowNo, first, surname, address: cAddr >= 0 ? norm(r[cAddr]) : '',
+      phone: cPhone >= 0 ? norm(r[cPhone]) : '', notes: cNotes >= 0 ? norm(r[cNotes]) : '',
+      boxes, extras, weightOrdered: w(cWO), weightBoxed: w(cWB),
+    });
+  });
+  return { customers, spares, problems };
+}
+
+export const fullName = (c) => [c.first, c.surname].filter(Boolean).join(' ');
+
+/** Search for check-in: matches surname, first name, address, box number. Surname-starts-with ranks first. */
+export function searchCustomers(customers, q) {
+  const s = lc(q);
+  if (!s) return [];
+  const words = s.split(/\s+/);
+  const scored = [];
+  for (const c of customers) {
+    const hay = lc(`${c.first} ${c.surname} ${c.address} ${c.boxes.join(' ')} ${c.extras.join(' ')}`);
+    if (!words.every((w) => hay.includes(w))) continue;
+    let score = 3;
+    if (lc(c.surname).startsWith(words[0])) score = 0;
+    else if (lc(c.first).startsWith(words[0])) score = 1;
+    else if (c.boxes.includes(boxKey(words[0]))) score = 0;
+    scored.push([score, c]);
+  }
+  return scored.sort((a, b) => a[0] - b[0] || lc(a[1].surname).localeCompare(lc(b[1].surname)) || lc(a[1].first).localeCompare(lc(b[1].first)))
+    .slice(0, 30).map((x) => x[1]);
+}
+
+/* ------------------------------------------------------------------ WhatsApp export */
+
+// iPhone: [19/12/2026, 06:35:33] David: ATC 45      Android: 19/12/2026, 06:35 - David: ATC 45
+const IOS = /^\[(\d{1,2})\/(\d{1,2})\/(\d{2,4}),? (\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?\] ([^:]+): ([\s\S]*)$/i;
+const AND = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4}),? (\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]\.?m\.?)?\s+-\s+([^:]+): ([\s\S]*)$/i;
+const SYSTEM = /(created group|created the group|end-to-end encrypted|added|left|joined using|changed the|message was deleted|<Media omitted>|image omitted|deleted this message)/i;
+
+/** Text of _chat.txt -> [{at: Date, sender, text}]; continuation lines are joined to the previous message. */
+export function parseWhatsApp(txt) {
+  const out = [];
+  for (const raw of txt.replace(/\r/g, '').split('\n')) {
+    const line = raw.replace(/[\u200e\u200f\u202a-\u202e]/g, '');
+    const m = line.match(IOS) || line.match(AND);
+    if (m) {
+      let [, d, mo, y, hh, mm, ss, ap, sender, text] = m;
+      y = +y < 100 ? 2000 + +y : +y; hh = +hh;
+      if (ap) { const pm = /p/i.test(ap); if (pm && hh < 12) hh += 12; if (!pm && hh === 12) hh = 0; }
+      out.push({ at: new Date(y, +mo - 1, +d, hh, +mm, +(ss || 0)), sender: sender.trim(), text: text.trim() });
+    } else if (out.length && line.trim()) {
+      out[out.length - 1].text += '\n' + line.trim();
+    }
+  }
+  return out.filter((m) => !SYSTEM.test(m.text));
+}
+
+/**
+ * One chat message -> pickup. First word = vehicle marker (last 3 of reg, "Bike", "Walk"...).
+ * Then numbers = boxes; words = extras (Beef/Lamb) or a name (to say whose beef). "CANCEL 45" cancels box 45.
+ * index = buildIndex(customers, spares). Returns {at, reg, boxes, extras, customerIds, issues[], cancel, text}.
+ */
+export function buildIndex(customers, spares = []) {
+  const box = new Map(), extraOwners = new Map(), names = new Map();
+  for (const c of customers) {
+    for (const b of c.boxes) box.set(b, { customer: c });
+    for (const e of c.extras) { const k = lc(e); if (!extraOwners.has(k)) extraOwners.set(k, []); extraOwners.get(k).push(c); }
+    for (const n of [c.surname, c.first]) if (n) { const k = lc(n); if (!names.has(k)) names.set(k, []); names.get(k).push(c); }
+  }
+  for (const s of spares) box.set(s.box, { spare: s });
+  return { box, extraOwners, names };
+}
+
+export function messageToPickup(msg, index) {
+  const tokens = msg.text.replace(/[,&+/]/g, ' ').replace(/\b(box(es)?|and|no\.?)\b/gi, ' ').split(/\s+/).filter(Boolean);
+  const res = { at: msg.at, sender: msg.sender, text: msg.text, reg: '', boxes: [], spareBoxes: [], extras: [], customerIds: [], issues: [], cancel: false };
+  if (!tokens.length) { res.issues.push('Empty message'); return res; }
+  if (/^cancel$/i.test(tokens[0])) { res.cancel = true; tokens.shift(); } else res.reg = tokens.shift().toUpperCase();
+  const ids = new Set(), extraWords = [], nameWords = [];
+  for (const t of tokens) {
+    if (isNumberBox(t)) {
+      const k = boxKey(t), hit = index.box.get(k);
+      if (!hit) { res.issues.push(`Box ${k} is not on the customer list`); res.boxes.push(k); }
+      else if (hit.spare) res.spareBoxes.push(k);
+      else { res.boxes.push(k); ids.add(hit.customer.id); }
+    } else if (index.extraOwners.has(lc(t))) extraWords.push(niceExtra(t));
+    else if (index.names.has(lc(t))) nameWords.push(lc(t));
+    else if (/^(beef|lamb|pork|ham|gammon|chicken|duck|goose)$/i.test(t)) extraWords.push(niceExtra(t));
+    else res.issues.push(`Didn't understand "${t}"`);
+  }
+  for (const e of extraWords) {
+    let owners = index.extraOwners.get(lc(e)) || [];
+    if (ids.size) owners = owners.filter((c) => ids.has(c.id));
+    if (owners.length > 1 && nameWords.length) owners = owners.filter((c) => nameWords.some((n) => lc(c.surname) === n || lc(c.first) === n));
+    if (owners.length === 1) { ids.add(owners[0].id); res.extras.push({ item: e, customerId: owners[0].id }); }
+    else { res.extras.push({ item: e, customerId: null }); res.issues.push(owners.length ? `${e}: ${owners.length} customers have ${e} — whose?` : `${e}: no customer has ${e} on the list`); }
+  }
+  res.customerIds = [...ids];
+  if (!res.cancel && !res.boxes.length && !res.spareBoxes.length && !res.extras.length) res.issues.push('No box numbers');
+  return res;
+}
+
+/** Whole chat -> pickups, with CANCEL lines removing earlier boxes. */
+export function pickupsFromChat(txt, customers, spares) {
+  const index = buildIndex(customers, spares);
+  const list = [];
+  for (const m of parseWhatsApp(txt)) {
+    const p = messageToPickup(m, index);
+    if (p.cancel) {
+      const gone = new Set([...p.boxes, ...p.spareBoxes]);
+      for (const q of list) { q.boxes = q.boxes.filter((b) => !gone.has(b)); q.spareBoxes = q.spareBoxes.filter((b) => !gone.has(b)); }
+      continue;
+    }
+    list.push(p);
+  }
+  return list;
+}
+
+/* ------------------------------------------------------------------ Stats */
+
+/**
+ * pickups: [{at: Date, doneAt?: Date|null, boxes:[], spareBoxes:[], extras:[{item, customerId}], customerIds:[], status}]
+ * status: 'queued' (sent, not yet loaded) | 'done' | undefined (WhatsApp = treated as done).
+ */
+export function computeStats(customers, spares, pickups, now = new Date(), slotMins = 15) {
+  const gone = new Set(), queued = new Set(), spareGone = new Set(), extraGone = new Map(), custHas = new Map();
+  const live = pickups.filter((p) => p.status !== 'cancelled');
+  for (const p of live) {
+    const done = p.status === undefined || p.status === 'done';
+    for (const b of p.boxes) (done ? gone : queued).add(b);
+    for (const b of p.spareBoxes || []) if (done) spareGone.add(b);
+    for (const e of p.extras || []) if (done && e.customerId) extraGone.set(`${e.customerId}|${lc(e.item)}`, true);
+  }
+  const allBoxes = customers.flatMap((c) => c.boxes);
+  const due = allBoxes.length;
+  const collected = allBoxes.filter((b) => gone.has(b)).length;
+  const inQueue = allBoxes.filter((b) => queued.has(b) && !gone.has(b)).length;
+  // extras by type
+  const extras = {};
+  for (const c of customers) for (const e of c.extras) {
+    const k = niceExtra(e); extras[k] ||= { due: 0, gone: 0 };
+    extras[k].due++; if (extraGone.get(`${c.id}|${lc(e)}`)) extras[k].gone++;
+  }
+  // customers
+  let custDone = 0, custPart = 0, custNone = 0;
+  const notCollected = [];
+  for (const c of customers) {
+    const items = c.boxes.length + c.extras.length;
+    const got = c.boxes.filter((b) => gone.has(b)).length + c.extras.filter((e) => extraGone.get(`${c.id}|${lc(e)}`)).length;
+    if (items && got >= items) custDone++;
+    else if (got > 0) { custPart++; notCollected.push({ ...c, part: true }); }
+    else { custNone++; notCollected.push(c); }
+  }
+  // timings
+  const times = live.map((p) => p.at).filter(Boolean).sort((a, b) => a - b);
+  const slots = new Map();
+  for (const t of times) {
+    const d = new Date(t); d.setMinutes(Math.floor(d.getMinutes() / slotMins) * slotMins, 0, 0);
+    const k = d.getTime(); slots.set(k, (slots.get(k) || 0) + 1);
+  }
+  let slotList = [];
+  if (times.length) {
+    const start = Math.min(...slots.keys()), end = Math.max(...slots.keys());
+    for (let k = start; k <= end; k += slotMins * 60000) slotList.push({ at: new Date(k), cars: slots.get(k) || 0 });
+  }
+  const waits = live.filter((p) => p.status === 'done' && p.doneAt && p.at).map((p) => (p.doneAt - p.at) / 1000);
+  const waiting = live.filter((p) => p.status === 'queued');
+  const busiest = [...slotList].sort((a, b) => b.cars - a.cars).slice(0, 3).filter((s) => s.cars);
+  const hours = (times.length > 1 ? (times[times.length - 1] - times[0]) / 3600000 : 0);
+  return {
+    due, collected, inQueue, remaining: due - collected - inQueue,
+    spares: { total: spares.length, gone: spares.filter((s) => spareGone.has(s.box)).length },
+    extras, customers: { total: customers.length, done: custDone, part: custPart, none: custNone },
+    notCollected,
+    cars: live.length, firstAt: times[0] || null, lastAt: times[times.length - 1] || null,
+    carsPerHour: hours > 0.25 ? live.length / hours : null,
+    slots: slotList, slotMins, busiest,
+    avgWaitSec: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
+    maxWaitSec: waits.length ? Math.max(...waits) : null,
+    queueNow: waiting.length,
+    longestWaitingSec: waiting.length ? Math.max(...waiting.map((p) => (now - p.at) / 1000)) : null,
+    unknownBoxes: [...new Set(live.flatMap((p) => p.boxes).filter((b) => !allBoxes.includes(b)))],
+  };
+}
+
+export function toCSV(rows) {
+  const esc = (v) => {
+    let s = v == null ? '' : String(v);
+    if (/^[=+@\t]/.test(s)) s = "'" + s; // stop spreadsheets treating text as a formula
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return rows.map((r) => r.map(esc).join(',')).join('\r\n');
+}

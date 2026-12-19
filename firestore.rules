@@ -1,0 +1,89 @@
+rules_version = '2';
+// Turkey Collection security rules. Paste into Firebase console > Firestore > Rules, then Publish.
+// Roles: owner (first to claim, settings/app.ownerUid) and staff/{uid}.role = 'admin' | 'checkin' | 'pickup'.
+// Admins (and the owner) can do everything. Check-in can send cars (orders) and cancel them.
+// Pickup can only mark an order done, or undo that. Nobody outside staff can read customer data.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function claimed() { return exists(/databases/$(db)/documents/settings/app); }
+    function isOwner() {
+      return signedIn() && claimed()
+        && get(/databases/$(db)/documents/settings/app).data.ownerUid == request.auth.uid;
+    }
+    function staffRole() {
+      return exists(/databases/$(db)/documents/staff/$(request.auth.uid))
+        ? get(/databases/$(db)/documents/staff/$(request.auth.uid)).data.role : '';
+    }
+    function isAdmin() { return isOwner() || (signedIn() && staffRole() == 'admin'); }
+    function isStaff() { return isOwner() || (signedIn() && staffRole() in ['admin', 'checkin', 'pickup']); }
+    function can(role) { return isAdmin() || (signedIn() && staffRole() == role); }
+    function okMins(v) { return v is int && v >= 1 && v <= 60; }
+
+    match /settings/app {
+      allow read: if signedIn();
+      allow create: if signedIn() && !claimed()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'claimedAt', 'greenMins', 'amberMins'])
+        && request.resource.data.ownerUid == request.auth.uid;
+      // Only the colour timings can change; the owner can never be changed from the app.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['greenMins', 'amberMins'])
+        && okMins(request.resource.data.greenMins) && okMins(request.resource.data.amberMins)
+        && request.resource.data.amberMins > request.resource.data.greenMins;
+    }
+
+    // Anyone signed in can ask to join; an admin lets them in by creating /staff/{uid} with a role.
+    match /requests/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid && !isStaff()
+        && request.resource.data.keys().hasOnly(['name', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100;
+    }
+
+    match /staff/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin()
+        && (request.resource == null || request.resource.data.role in ['admin', 'checkin', 'pickup']);
+    }
+
+    // Customer list (names, addresses, boxes): staff read, admins replace.
+    match /customers/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    match /orders/{id} {
+      allow read: if isStaff();
+      allow delete: if isAdmin();
+      // Check-in sends a car to the pickup queue.
+      allow create: if can('checkin')
+        && request.resource.data.keys().hasOnly(['reg', 'customerId', 'customerName', 'address', 'boxes', 'spareBoxes',
+             'extras', 'note', 'status', 'checkinAt', 'checkinBy', 'checkinName'])
+        && request.resource.data.status == 'queued'
+        && request.resource.data.checkinBy == request.auth.uid
+        && request.resource.data.checkinAt == request.time
+        && request.resource.data.reg is string && request.resource.data.reg.size() >= 1 && request.resource.data.reg.size() <= 12
+        && request.resource.data.boxes is list && request.resource.data.boxes.size() <= 30
+        && request.resource.data.spareBoxes is list && request.resource.data.spareBoxes.size() <= 30
+        && request.resource.data.extras is list && request.resource.data.extras.size() <= 10
+        && request.resource.data.customerName is string && request.resource.data.customerName.size() <= 200
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300;
+      allow update: if isAdmin()
+        // Pickup: mark loaded...
+        || (can('pickup') && resource.data.status == 'queued' && request.resource.data.status == 'done'
+            && request.resource.data.doneAt == request.time && request.resource.data.doneBy == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy', 'doneName']))
+        // ...or undo a mistaken "done".
+        || (can('pickup') && resource.data.status == 'done' && request.resource.data.status == 'queued'
+            && request.resource.data.doneAt == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy', 'doneName']))
+        // Check-in: cancel a car sent by mistake, or put it back.
+        || (can('checkin') && resource.data.status == 'queued' && request.resource.data.status == 'cancelled'
+            && request.resource.data.cancelledBy == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt', 'cancelledBy']))
+        || (can('checkin') && resource.data.status == 'cancelled' && request.resource.data.status == 'queued'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt', 'cancelledBy']));
+    }
+  }
+}

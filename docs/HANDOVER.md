@@ -1,0 +1,41 @@
+# Handover — Turkey Collection
+
+## Records (keep in step with `LTurkeyFarmer/farm-app-registry/APPS.md`)
+| Field | Value |
+|---|---|
+| Repo | https://github.com/LTurkeyFarmer/turkey-collection |
+| Live address | https://lturkeyfarmer.github.io/turkey-collection/ (demo: add `?demo`) — once Pages is on |
+| Hosting | Site: GitHub Pages (Actions). Backend: own Firebase project — **not created yet** (name/ID/number to fill in), Spark plan, no billing |
+| Sign-in | Google (Firebase Authentication); project owned by the farm's Google account |
+| Sign-in client ID stored in | `src/config.js` (`firebaseConfig` + `GOOGLE_CLIENT_ID`); OAuth client "Web client (auto created by Google Service)" in the project's Google Cloud project, origin https://lturkeyfarmer.github.io |
+| Scopes | openid, email, profile only |
+| Expires | Nothing known |
+| Data lives in | Firestore (europe-west2, London): customer list (names, addresses, box numbers), check-in log (vehicle marker, customer, times, staff display names) |
+
+## Data model
+- `settings/app`: `ownerUid`, `claimedAt`, `greenMins` (3), `amberMins` (5).
+- `requests/{uid}`: `name`, `at` — people who signed in and want letting in.
+- `staff/{uid}`: `name`, `role` ('admin' | 'checkin' | 'pickup'), `addedAt`.
+- `customers/meta`: `chunks`, `count`, `spares: [{box, weight, row}]`, `fileName`, `uploadedAt`, `uploadedBy`.
+- `customers/c0…cN`: `rows: [{id: 'r<sheet row>', first, surname, address, phone, notes, boxes: ['127'], extras: ['Beef'], weightOrdered, weightBoxed}]`.
+- `orders/{auto}`: `reg`, `customerId`, `customerName`, `address`, `boxes[]`, `spareBoxes[]`, `extras[]`, `note`,
+  `status` ('queued' → 'done' | 'cancelled'), `checkinAt`, `checkinBy`, `checkinName`, `doneAt`, `doneBy`,
+  `doneName`, `cancelledAt`, `cancelledBy`.
+
+## Spreadsheet format (owner's sample, Dec 2026)
+Header row: `Name | Surname | Address | Weight Ordered | Weight Boxed | Box Number | Box Number | Box Number`.
+Any column whose header has "box" (not "weight boxed") is a box column. Numbers = boxes, words = extras.
+`Name = Spare` rows are spare boxes. Duplicate box numbers and rows without a box are listed as problems on upload.
+
+## WhatsApp format
+iPhone export `_chat.txt` inside the zip: `[19/12/2026, 06:35:33] David: ATC 45`. Android
+`19/12/2026, 14:05 - Jo: KCF 65` also parsed. First word = vehicle marker; numbers = boxes; Beef/Lamb = extras
+(matched to the customer whose box is on the same line, else by a surname word, else flagged "whose?");
+`CANCEL 45` removes box 45 from earlier lines. Unknown boxes and unparsed words are listed for checking.
+
+## Screens
+- Check-in: `src/checkin.js`. Boxes already collected/queued are not pre-ticked; second check-in for the same
+  customer asks for confirmation. Recent check-ins with Cancel / Put back.
+- Pickup: `src/pickup.js`. Top three cards + queue; colours updated every second without re-rendering (taps never
+  lost); `Start` overlay unlocks audio + Wake Lock; local "Just loaded" list with Undo.
+- Admin: `src/admin.js` + `src/dashboard.js`.

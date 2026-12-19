@@ -1,0 +1,16 @@
+// Picks the real Firestore data layer, or the in-browser demo one when the address has ?demo.
+import * as fire from './data-fire.js';
+import * as demoImpl from './data-demo.js';
+
+export const demo = new URLSearchParams(location.search).has('demo');
+const impl = demo ? demoImpl : fire;
+const pass = (name) => (...a) => impl[name](...a);
+export const watchSettings = pass('watchSettings'), saveTimings = pass('saveTimings');
+export const watchCustomers = pass('watchCustomers'), saveCustomers = pass('saveCustomers');
+export const watchOrders = pass('watchOrders'), watchQueue = pass('watchQueue');
+export const createOrder = pass('createOrder'), completeOrder = pass('completeOrder'), undoComplete = pass('undoComplete');
+export const cancelOrder = pass('cancelOrder'), restoreOrder = pass('restoreOrder'), deleteAllOrders = pass('deleteAllOrders');
+export const watchStaff = pass('watchStaff'), watchRequests = pass('watchRequests');
+export const letIn = pass('letIn'), setRole = pass('setRole'), removeStaff = pass('removeStaff'), rejectRequest = pass('rejectRequest');
+export const { orderToPickup, sortOrders } = fire;
+export const resetDemo = () => demoImpl.resetDemo();
