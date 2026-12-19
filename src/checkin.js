@@ -211,7 +211,7 @@ export function checkinView(ctx) {
         h('span.small', fmtTime(o.checkinAt)),
         o.status === 'done' ? h('span.badge.done', `Loaded ${fmtTime(o.doneAt)}`) : o.status === 'queued' ? h('span.badge.queued', 'Waiting') : h('span.badge', 'Cancelled')),
       h('div.chips', (o.boxes || []).map((b) => h('span.chip.box', b)), (o.spareBoxes || []).map((b) => h('span.chip.box', b + ' spare')), (o.extras || []).map((e) => h('span.chip.extra', e))),
-      o.status === 'queued' && h('button.link', { onclick: () => confirm(`Cancel ${o.reg} (${o.customerName})? It disappears from the pickup screen.`) && cancelOrder(o.id, ctx.user) }, 'Cancel — sent by mistake'),
+      o.status === 'queued' && h('button.link', { onclick: () => confirm(`Cancel vehicle ${o.reg} (${o.customerName})? It disappears from the pickup screen.`) && cancelOrder(o.id, ctx.user) }, 'Cancel — sent by mistake'),
       o.status === 'cancelled' && h('button.link', { onclick: () => restoreOrder(o.id) }, 'Put back in the queue')))
       : [h('p.hint', 'Nothing waiting at pickup')]));
   }

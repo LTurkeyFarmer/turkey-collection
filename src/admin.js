@@ -46,12 +46,29 @@ export function adminView(ctx) {
       h('div.row', h('button.ghost', { onclick: exportLog }, 'Download full log (CSV)')));
   };
 
+  // Box detail for disputes: what each box on an order was, from the customer list (weights are per customer row;
+  // spare turkeys have their own weight). Looked up from the current list — re-uploading the list changes it.
+  function boxDetails(o) {
+    const cust = customers.find((c) => c.id === o.customerId);
+    const spare = new Map(spares.map((s) => [s.box, s]));
+    return [...(o.boxes || []), ...(o.spareBoxes || [])].map((b) => {
+      const s = spare.get(b);
+      if (s) return { box: b, what: 'Spare turkey', boxed: s.weight ?? null, ordered: null };
+      const owner = cust?.boxes.includes(b) ? cust : customers.find((c) => c.boxes.includes(b));
+      return { box: b, what: owner ? (owner === cust ? 'Turkey' : `Turkey (on ${fullName(owner)}'s order)`) : 'Not on the list',
+        boxed: owner?.weightBoxed ?? null, ordered: owner?.weightOrdered ?? null, shared: owner ? owner.boxes.length > 1 : false };
+    });
+  }
+  const kgs = (v) => (v != null ? `${Math.round(v * 10) / 10} kg` : '–');
+
   function exportLog() {
-    const rows = [['Checked in', 'Vehicle', 'Customer', 'Address', 'Boxes', 'Spare boxes', 'Extras', 'Note', 'Status', 'Loaded at', 'Wait (min)', 'Checked in by', 'Loaded by']];
+    const rows = [['Checked in', 'Vehicle', 'Customer', 'Address', 'Boxes', 'Box weights (boxed / ordered)', 'Spare boxes', 'Extras', 'Note', 'Status',
+      'Loaded at', 'Wait (min)', 'Checked in by', 'Loaded by', 'Cancelled at']];
     for (const o of shown()) {
-      const a = asDate(o.checkinAt), d = asDate(o.doneAt);
-      rows.push([a?.toLocaleString('en-GB'), o.reg, o.customerName, o.address, (o.boxes || []).join(' '), (o.spareBoxes || []).join(' '), (o.extras || []).join(' '),
-        o.note, o.status, d?.toLocaleString('en-GB') || '', a && d ? ((d - a) / 60000).toFixed(1) : '', o.checkinName, o.doneName || '']);
+      const a = asDate(o.checkinAt), d = asDate(o.doneAt), x = asDate(o.cancelledAt);
+      const w = boxDetails(o).map((b) => `${b.box}: ${kgs(b.boxed)}${b.ordered != null ? ' / ' + kgs(b.ordered) : ''}${b.what !== 'Turkey' ? ' (' + b.what + ')' : ''}`).join('; ');
+      rows.push([a?.toLocaleString('en-GB'), o.reg, o.customerName, o.address, (o.boxes || []).join(' '), w, (o.spareBoxes || []).join(' '), (o.extras || []).join(' '),
+        o.note, o.status, d?.toLocaleString('en-GB') || '', a && d ? ((d - a) / 60000).toFixed(1) : '', o.checkinName, o.doneName || '', x?.toLocaleString('en-GB') || '']);
     }
     download(`collection-log-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows));
   }
@@ -60,21 +77,51 @@ export function adminView(ctx) {
     const mine = shown();
     if (!mine.length) return h('p.hint', settings?.testMode ? 'No test check-ins yet.' : 'No cars checked in yet.');
     const list = [...mine].reverse();
-    return h('div', h('div.row', h('button.ghost.sm', { onclick: exportLog }, 'Download (CSV)'), h('span.small', plural(mine.length, 'car'), settings?.testMode ? ' (test)' : '')),
+    return h('div', h('div.row', h('button.ghost.sm', { onclick: exportLog }, 'Download (CSV)'), h('span.small', plural(mine.length, 'car'), settings?.testMode ? ' (test)' : ''),
+      h('span.small', ' · tap a row for box weights and who did what')),
       h('table.tbl.log', h('thead', h('tr', ['In', 'Vehicle', 'Customer', 'Items', 'Status', 'Wait', ''].map((x) => h('th', x)))),
-        h('tbody', list.map((o) => {
+        h('tbody', list.flatMap((o) => {
           const a = asDate(o.checkinAt), d = asDate(o.doneAt);
-          return h('tr' + (o.status === 'cancelled' ? '.cancelled' : ''),
+          const open = openLog.has(o.id);
+          const toggle = (e) => { if (e.target.closest('button')) return; open ? openLog.delete(o.id) : openLog.add(o.id); render(); };
+          return [h('tr.logrow' + (o.status === 'cancelled' ? '.cancelled' : '') + (open ? '.open' : ''), { onclick: toggle },
             h('td', fmtTime(a, true)), h('td', h('b', o.reg)), h('td', o.customerName, o.note ? h('div.small.noteline', icon('note'), o.note) : null),
             h('td', [...(o.boxes || []), ...(o.spareBoxes || []).map((b) => b + ' (spare)'), ...(o.extras || [])].join(', ')),
             h('td', o.status === 'done' ? `Loaded ${fmtTime(d)}` : o.status === 'queued' ? 'Waiting' : 'Cancelled'),
             h('td', d ? fmtDur((d - a) / 1000) : o.status === 'queued' ? fmtDur((Date.now() - a) / 1000) : ''),
             h('td.actions',
-              o.status === 'queued' && [h('button.sm', { onclick: () => completeOrder(o.id, ctx.user) }, 'Loaded'), h('button.sm.ghost', { onclick: () => confirm(`Cancel ${o.reg}?`) && cancelOrder(o.id, ctx.user) }, 'Cancel')],
-              o.status === 'done' && h('button.sm.ghost', { onclick: () => undoComplete(o.id) }, 'Back to queue'),
-              o.status === 'cancelled' && h('button.sm.ghost', { onclick: () => restoreOrder(o.id) }, 'Restore')));
+              o.status === 'queued' && [h('button.sm', { onclick: () => completeOrder(o.id, ctx.user) }, 'Loaded'), h('button.sm.ghost', { onclick: () => confirm(`Cancel ${carLabel(o)}?\n\nIt disappears from the pickup screen. You can restore it from here.`) && cancelOrder(o.id, ctx.user) }, 'Cancel')],
+              o.status === 'done' && h('button.sm.ghost', { onclick: () => confirm(`Put ${carLabel(o)} back on the pickup screen?\n\nOnly for a car marked Loaded by mistake. This clears who loaded it and when.`) && undoComplete(o.id) }, 'Back to queue'),
+              o.status === 'cancelled' && h('button.sm.ghost', { onclick: () => restoreOrder(o.id) }, 'Restore'))),
+            open && logDetail(o)];
         }))));
   };
+  // "Vehicle HDC (Smith, Jane – box 127)": the vehicle marker alone means nothing in a confirm box.
+  const carLabel = (o) => {
+    const items = [(o.boxes || []).concat(o.spareBoxes || []).map(String).join(', '), (o.extras || []).join(', ')].filter(Boolean);
+    const n = (o.boxes || []).length + (o.spareBoxes || []).length;
+    const what = [o.customerName, items.length ? (n === 1 ? 'box ' : n ? 'boxes ' : '') + items.join(' + ') : ''].filter(Boolean).join(' – ');
+    return `vehicle ${o.reg || '?'}${what ? ` (${what})` : ''}`;
+  };
+  const openLog = new Set(); // expanded rows survive live refreshes
+  function logDetail(o) {
+    const a = asDate(o.checkinAt), d = asDate(o.doneAt), x = asDate(o.cancelledAt);
+    const when = (t) => (t ? t.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
+    const bd = boxDetails(o);
+    return h('tr.logdetail', h('td', { colSpan: 7 },
+      h('table.tbl.inner', h('thead', h('tr', h('th', 'Box'), h('th', 'What'), h('th', 'Boxed'), h('th', 'Ordered'))),
+        h('tbody', bd.length ? bd.map((b) => h('tr', h('td', h('span.chip.box', b.box)), h('td', b.what), h('td.num', kgs(b.boxed)), h('td.num', kgs(b.ordered))))
+          : [h('tr', h('td', { colSpan: 4 }, 'No boxes'))])),
+      bd.some((b) => b.shared) ? h('p.small', 'Weights come from the customer list, one weight per customer, so a customer with several boxes shows the same weight on each.') : null,
+      (o.extras || []).length ? h('p', h('b', 'Extras: '), o.extras.join(', ')) : null,
+      o.address ? h('p', h('b', 'Address: '), o.address) : null,
+      o.note ? h('p', h('b', 'Note: '), o.note) : null,
+      h('p.small',
+        `Checked in ${when(a)}${o.checkinName ? ' by ' + o.checkinName : ''}.`,
+        d ? ` Loaded ${when(d)}${o.doneName ? ' by ' + o.doneName : ''} (wait ${fmtDur((d - a) / 1000)}).` : '',
+        x ? ` Cancelled ${when(x)}.` : ''),
+      h('p.small', 'Box details are read from the customer list as it is now; re-uploading the list changes them.')));
+  }
 
   async function readSheet(file) {
     if (/\.csv$/i.test(file.name)) {

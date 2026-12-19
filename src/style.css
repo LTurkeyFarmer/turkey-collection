@@ -291,3 +291,7 @@ body.test-mode .chat-panel, body.test-mode .chat-tab { margin-top:.85em; }
 button.alertdone { background:#fff; color:var(--red); flex:none; font-weight:700; }
 body.has-alerts { padding-top:var(--alertbar-h, 0px); }
 button.send.alertbtn { background:var(--red); }
+.tbl tr.logrow { cursor:pointer; } .tbl tr.logrow:hover td { background:#f7f9fa; } .tbl tr.logrow.open td { background:#eef2f6; border-bottom:0; }
+.tbl tr.logdetail > td { background:#f7f9fa; padding:.5em .8em .9em; }
+.tbl.inner { margin:0 0 .5em; font-size:.95em; max-width:560px; }
+.logdetail p { margin:.3em 0; }
