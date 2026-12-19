@@ -68,7 +68,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 8 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
-  download blocked) — runs in GitHub Actions on every push (14 rule tests passed in CI, 19 Dec 2026).
+  download blocked) — runs in GitHub Actions on every push (15 rule tests incl. chat passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
   (2 tabs: phone + iPad + admin, sample xlsx upload, sample WhatsApp zip) and saves screenshots. In Claude's
   workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 18 checks pass (19 Dec 2026),
