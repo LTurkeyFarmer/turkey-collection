@@ -111,8 +111,9 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - FIXED 19 Dec: anyone not yet let in hung on "Loading…" (v1 bug: `shownRole` started as null, so role null was
   "no change" and the join request was never sent). Owner to confirm with his personal account → waiting screen. Loading now shows
   the version and, after 20 s, a Details line naming the step it stuck on — get that line from the owner.
-- Check-in, 2nd car for a customer: extras are not sent (`pick()` in `checkin.js`) and, since the untick toggles went,
-  nothing on screen says so (order check still shows the extra). Mark them "already sent" or send them — owner to say.
+- Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
+  (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
+  spare / extra"). Order check still shows the extra unmarked; a small "already sent" label would avoid confusion.
 - Before the day: real-device rehearsal in test mode, then Admin → Settings → **Finish testing** (not confirmed).
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
