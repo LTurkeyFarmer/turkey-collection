@@ -22,7 +22,7 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 - Static site, vanilla JS modules bundled with esbuild (`build.mjs`, code-split) → `dist/` → **GitHub Pages**:
   https://lturkeyfarmer.github.io/turkey-collection/ (`.github/workflows/deploy.yml`).
 - **Own Firebase project** (NOT Farm Jobs' — rules are per project and would overwrite each other). Free Spark
-  plan, Google sign-in + Firestore only. Project ID: **not created yet** (see Current state).
+  plan, Google sign-in + Firestore only. Project **`turkey-collection-5f783`** (number 481172829238).
 - `src/parse.js` pure logic (spreadsheet → customers, WhatsApp → pickups, stats) — unit tested in Node.
 - `src/data.js` switches between `data-fire.js` (Firestore) and `data-demo.js` (`?demo`: localStorage, tabs synced
   by storage events, made-up customers). Views: `checkin.js`, `pickup.js`, `admin.js`, `dashboard.js`.
@@ -46,9 +46,10 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 
 ## Current state (19 Dec 2026)
 - Code complete for v1; demo mode works. Collection day is around **Tue 22 Dec 2026**.
-- `src/config.js` still has PASTE placeholders → the live site shows "nearly ready" + link to `?demo` until the
-  owner does `docs/SETUP.md` steps 1–8 and sends the values. Then fill `firebaseConfig` + `GOOGLE_CLIENT_ID`,
-  update the registry entry (project name/ID/number), push.
+- Firebase project created and web config filled in `src/config.js` (19 Dec, from the owner's screenshot — if
+  sign-in says "API key not valid", re-check the apiKey characters against the console).
+  `GOOGLE_CLIENT_ID` still empty (SETUP step 7) → until set, sign-in uses the Firebase popup, which fails on iPhone/iPad
+  Safari. Owner to confirm SETUP steps 2–5 (Google provider, authorised domain, Firestore London, rules published).
 - Boss may not adopt it this year without testing → WhatsApp import is the fallback; customer list still uploaded.
 - Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`).
 
@@ -68,7 +69,7 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 - Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
 
 ## Open items
-- Owner: Firebase setup (docs/SETUP.md), then Claude fills config, pushes, updates registry. First deploy failed only
+- Owner: SETUP step 7 (OAuth Client ID) and step 8 (Pages). First deploy failed only
   because GitHub Pages was not yet switched on (SETUP step 8) — re-run the Action after switching it on.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?

@@ -1,12 +1,13 @@
 // Firebase web config for this app's OWN Firebase project (not Farm Jobs' — kept separate so the two apps'
 // security rules can never overwrite each other). Public identifiers, not secrets: security is firestore.rules.
 // Fill in from Firebase console > Project settings > Your apps > Web app (see docs/SETUP.md step 4).
+// Firebase project `turkey-collection-5f783` (number 481172829238).
 export const firebaseConfig = {
-  apiKey: 'PASTE_API_KEY',
-  authDomain: 'PASTE_PROJECT_ID.firebaseapp.com',
-  projectId: 'PASTE_PROJECT_ID',
-  messagingSenderId: 'PASTE_SENDER_ID',
-  appId: 'PASTE_APP_ID',
+  apiKey: 'AIzaSyD_A4C46krLG5wkcvAwM6qKtQCv0PEEIOE',
+  authDomain: 'turkey-collection-5f783.firebaseapp.com',
+  projectId: 'turkey-collection-5f783',
+  messagingSenderId: '481172829238',
+  appId: '1:481172829238:web:715f34398abf7789439497',
 };
 // Google sign-in button (Google Identity Services) — the Firebase popup fails on iPhone Safari (see Farm Jobs).
 // OAuth client "Web client (auto created by Google Service)" in this Firebase project's Google Cloud project >

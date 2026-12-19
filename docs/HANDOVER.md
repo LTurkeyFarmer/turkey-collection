@@ -5,7 +5,7 @@
 |---|---|
 | Repo | https://github.com/LTurkeyFarmer/turkey-collection |
 | Live address | https://lturkeyfarmer.github.io/turkey-collection/ (demo: add `?demo`) — once Pages is on |
-| Hosting | Site: GitHub Pages (Actions). Backend: own Firebase project — **not created yet** (name/ID/number to fill in), Spark plan, no billing |
+| Hosting | Site: GitHub Pages (Actions). Backend: own Firebase project `turkey-collection-5f783` (number 481172829238), Spark plan, no billing |
 | Sign-in | Google (Firebase Authentication); project owned by the farm's Google account |
 | Sign-in client ID stored in | `src/config.js` (`firebaseConfig` + `GOOGLE_CLIENT_ID`); OAuth client "Web client (auto created by Google Service)" in the project's Google Cloud project, origin https://lturkeyfarmer.github.io |
 | Scopes | openid, email, profile only |
