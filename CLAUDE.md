@@ -96,13 +96,11 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   `GOOGLE_CLIENT_ID` set (19 Dec; client 481172829238-…, origin https://lturkeyfarmer.github.io added by owner).
   Owner reported 19 Dec "all sorted": SETUP steps 2–5, latest rules published, owner claimed, customer list
   uploaded (owner's word; Claude can't see the console).
-- Boss may not adopt it this year without testing → WhatsApp import is the fallback; customer list still uploaded.
+- Boss may not adopt it this year → WhatsApp import is the fallback.
 - Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`).
 
 ## Decisions and why
-- Firebase + GitHub Pages like Farm Jobs (owner's choice): £0, Spark plan, staff sign in with Google; no Claude
-  accounts needed for staff.
-- Separate Firebase project from Farm Jobs (rules file is per project).
+- Firebase + GitHub Pages like Farm Jobs (owner's choice): £0, Spark plan, staff sign in with Google. Own project (rules are per project).
 - Customers stored as `customers/meta` + `customers/c0..cN` chunks of 250 (few reads; 1 MB doc limit), not one doc
   per customer. Orders are one doc per car; stats computed in the browser.
 - Pickup listens to `status == 'queued'` only (small, no composite index); admin/check-in listen to this year's
@@ -113,28 +111,24 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   (owner, 19 Dec). Check-in stores `customerName` as `Surname, First` from 19 Dec (older orders, manual names and
   WhatsApp imports keep `First Surname`; pickup shows names without a comma as typed). Extras in purple. Notes show
   on all 3 cards — check-in uses the note when an extra is under a different name to the order.
-- Pickup main area shows 3 cars (owner, 19 Dec), card base font 19px, offset right (`margin-left: (100% - w) * .75`).
 - Queue is strictly first-in order; any of the top three can be marked loaded. No reordering (so no drag UI needed).
 - Ownership handover by in-app offer + accept (owner's request: he tests/admins, then hands to the real owner,
   repeatable). Chosen over a code/link/email: nothing secret to leak or forward; identity = Google sign-in.
   Recovery if the owner is lost: edit `settings/app.ownerUid` in the Firebase console (docs/SETUP.md).
 - Test mode is a reversible switch (unlike Farm Jobs' one-way one) because the owner rehearses every year; finishing
   only ever deletes `test == true` orders, so real data and history are safe. (Replaced "Clear all check-ins".)
-- Day 1/Day 2 derived from dates, not configured, so nobody has to set anything on the day.
-- Live listeners read this year only (`season == year`); Years tab reads all real orders once (`test == false`).
-- Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
+- Day 1/Day 2 derived from dates (nothing to set on the day). Live listeners read this year only; Years reads all real orders once.
+- Manifest `display: browser` (Google sign-in unreliable in iOS standalone).
 
 ## Open items
-- Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
-  `firestore.rules` change must again be published in the console.
 - Rules with chat + alerts published by owner 19 Dec (owner's word); live app + chat confirmed working after `c7be05a`.
   FIXED 19 Dec: people not yet let in hung on "Loading…" (`shownRole` started null) — owner to confirm.
 - Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
   spare / extra"). Order check still shows the extra unmarked; a small "already sent" label would avoid confusion.
 - Before the day (owner's plan 19 Dec): rehearse on the LIVE app in test mode with the made-up 600-box sample sheet
-  (not in the repo) → **Finish testing** (customer list ticked) → upload the REAL list (with Phone/Email/Notes) → then assign spares. Not confirmed.
-- Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
+  (not in the repo) → **Finish testing** (customer list ticked) → upload the REAL list (with Phone/Email/Notes) → then assign spares. Not confirmed. Check iPad ping
+  (Start tap, silent switch off) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
 - Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,
   dashboard matching breaks — warned in the UI. Consider matching by box number instead.
@@ -144,8 +138,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Never put the customer spreadsheet (names/addresses) in the repo — it's uploaded into Firestore only.
 - Firestore location is permanent (europe-west2). Don't enable Blaze/Storage (owner requires £0).
 - `firestore.rules` change ≠ live until published in the console.
-- `src/config.js` values are public identifiers — fine to commit. Never commit secrets or email addresses here or in
-  the registry.
+- `src/config.js` values are public — fine to commit. Never commit secrets or email addresses (here or registry).
 - `h()` in `src/ui.js` sets text only (never innerHTML) — keep it that way: customer data is untrusted.
 - Startup Firestore reads must never fail silently: `loadFailed()` in `src/app.js` shows the error code + Try again
   / Sign out; a 20 s watchdog (`step` names where it stuck) catches reads that never answer. Added 19 Dec.
@@ -156,7 +149,6 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   went `position:fixed`). Dashboard chart colours: `--c-stock/--c-pickup/--c-done` (validated for colour blindness),
   separate from the wait colours. `h()` treats a first child of 0 as content (`props != null`; it used to vanish). `h()` has no `#id`
   syntax — pass `{ id }` (`'div.overlay#offer'` made a class, so offers stacked; fixed 19 Dec).
-- `.pickup.idle` = whole pickup screen's no-cars state (e2e checks it); the empty-queue box is `.empty`.
 - **Demo tests can't see the real data layer**: a function missing from `data-fire.js` broke the live app on 19 Dec
   (chat). A unit test now checks every `pass()` name exists in both `data-fire.js` and `data-demo.js`. Chat is wrapped
   so a chat failure never stops a screen opening.
