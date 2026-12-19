@@ -6,6 +6,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './fb.js';
 import { docsOf, asDate } from './ui.js';
+import { spareAssigner } from './parse.js';
 
 const CHUNK = 250; // customers per document (a Firestore document holds at most 1 MB)
 
@@ -71,27 +72,15 @@ export async function saveCustomers({ customers, spares }, fileName, user) {
   await batch.commit();
 }
 
-/** Reserve a spare turkey for a customer on the list (customer = null to unreserve). Check-in then adds it to
- * that customer's order automatically. Stored on customers/meta.spares (admins may write customers). */
-export function assignSpare(box, customer) {
+/** Reserve a spare turkey for a customer on the list or a new customer (null = unreserve). Check-in then adds it to
+ * that customer's order as an ordinary box. Stored on customers/meta.spares (admins may write customers). */
+export function assignSpare(box, a) {
   return runTransaction(db, async (tx) => {
     const ref = doc(db, 'customers', 'meta'), snap = await tx.get(ref);
     if (!snap.exists()) throw new Error('No customer list');
-    const spares = (snap.data().spares || []).map((s) => (s.box !== box ? s
-      : customer ? { ...s, assignedTo: customer.id, assignedName: [customer.surname, customer.first].filter(Boolean).join(', ') }
-        : (({ assignedTo, assignedName, ...rest }) => rest)(s)));
-    tx.update(ref, { spares });
+    tx.update(ref, { spares: (snap.data().spares || []).map(spareAssigner(box, a)) });
   });
 }
-
-/** Team chat: today's messages only (the tab is for "who wants a cuppa", not a record). */
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
-export const watchChat = (cb, err) => onSnapshot(query(collection(db, 'chat'), where('at', '>=', Timestamp.fromDate(startOfToday())), orderBy('at'), limitToLast(60)),
-  (s) => cb(docsOf(s)), err);
-export const sendChat = (text, user) => addDoc(collection(db, 'chat'), {
-  text: String(text).slice(0, 300), uid: user.uid, name: (user.displayName || 'Someone').slice(0, 100), at: serverTimestamp(),
-});
-
 /** Orders: one per car. status 'queued' (sent to pickup) -> 'done' (loaded) | 'cancelled'. */
 // This year's orders only (history is loaded on demand by loadHistory).
 export const watchOrders = (cb, err) => onSnapshot(query(collection(db, 'orders'), where('season', '==', season())), (s) => cb(sortOrders(docsOf(s))), err);

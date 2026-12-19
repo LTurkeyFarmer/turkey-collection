@@ -39,9 +39,9 @@ export function adminView(ctx) {
       dashboard(computeStats(customers, spares, shown().map(orderToPickup)), { live: true,
         green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS,
         customers,
-        onAssignSpare: async (spare, c) => {
-          await assignSpare(spare.box, c);
-          toast(c ? `Spare ${spare.box} reserved for ${fullName(c)}` : `Spare ${spare.box} is available again`);
+        onAssignSpare: async (spare, a) => {
+          await assignSpare(spare.box, a);
+          toast(a ? `Box ${spare.box} reserved for ${a.customer ? fullName(a.customer) : [a.first, a.surname].filter(Boolean).join(' ')}` : `Box ${spare.box} is available again`);
         } }),
       h('div.row', h('button.ghost', { onclick: exportLog }, 'Download full log (CSV)')));
   };

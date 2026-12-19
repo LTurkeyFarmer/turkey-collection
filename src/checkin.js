@@ -1,7 +1,7 @@
 // Check-in page (phone or tablet at the gate): vehicle marker -> find customer -> tick boxes -> Send to pickup.
 import { h, icon, mount, toast, fmtTime } from './ui.js';
 import { watchCustomers, watchOrders, watchSettings, createOrder, cancelOrder, restoreOrder } from './data.js';
-import { searchCustomers, fullName, boxKey, isNumberBox, niceExtra } from './parse.js';
+import { searchCustomers, fullName, boxKey, isNumberBox, niceExtra, withReservedSpares } from './parse.js';
 import { topbar } from './chrome.js';
 
 export function checkinView(ctx) {
@@ -59,19 +59,19 @@ export function checkinView(ctx) {
         h('div.rname', h('b', c.surname), ' ', c.first, statusBadge(c)),
         (c.byAddress || count.get(nameKey(c)) > 1) && c.address && h('div.small', c.address),
         h('div.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((e) => h('span.chip.extra', e)),
-          reservedFor(c).map((s) => h('span.chip.box.spare', s.box + ' spare')))));
+          needsPaying(c) ? h('span.badge.pay', 'Pay at shop') : null)));
     }
   }
 
-  const reservedFor = (c) => spares.filter((s) => s.assignedTo && s.assignedTo === c.id);
+  // Spares an admin reserved are already ordinary boxes on the customer (withReservedSpares). Some must be paid first.
+  const needsPaying = (c) => (c.reserved || []).some((s) => s.needsPaying);
 
   function pick(c) {
     sel = c; manual = false;
     const bs = boxState();
     st.boxes = new Set(c.boxes.filter((b) => !bs.has(b))); // not already collected / queued
     st.extras = new Set(custOrders(c).length ? [] : c.extras);
-    // Spare turkeys an admin reserved for this customer go on the order too (unless already sent).
-    st.added = reservedFor(c).filter((s) => !bs.has(s.box)).map((s) => ({ box: s.box, spare: true, reserved: true }));
+    st.added = [];
     renderPicked(); renderResults();
     (st.reg ? $send() : regIn).focus();
   }
@@ -105,14 +105,12 @@ export function checkinView(ctx) {
       weight.lastChild.style.cssText = 'font-variant-numeric:tabular-nums';
     }
     return h('div.order',
+      needsPaying(c) && h('div.paywarn', h('b', 'Needs paying'), ' — send them to the shop to pay first, then check them in.'),
       h('div.orow', h('span.olabel', c.boxes.length > 1 ? 'Boxes' : 'Box'),
         h('span.chips', c.boxes.map((b) => [h('span.chip.box', b), bs.get(b) === 'done' ? h('span.small', 'already collected') : bs.get(b) === 'queued' ? h('span.small', 'already at pickup') : null]),
           c.extras.map((e) => h('span.chip.extra', e)))),
       weight,
-      reservedFor(c).length > 0 && h('div.orow', h('span.olabel', 'Spare'),
-        h('span.chips', reservedFor(c).map((s) => [h('span.chip.box.spare', s.box),
-          h('span.small', [s.weight != null ? `${Math.round(s.weight * 10) / 10} kg` : null,
-            bs.get(s.box) === 'done' ? 'already collected' : bs.get(s.box) === 'queued' ? 'already at pickup' : 'reserved by admin'].filter(Boolean).join(' · '))]))),
+      (c.reserved || []).length > 0 && h('div.small', (c.newCustomer ? 'New customer: ' : '') + 'box ' + c.reserved.map((s) => s.box + (s.weight != null ? ` (${kg(s.weight)})` : '')).join(', ') + ' assigned by admin from the spares.'),
       c.notes && h('div.note', icon('note'), c.notes));
   }
 
@@ -130,8 +128,8 @@ export function checkinView(ctx) {
         : h('input', { placeholder: 'Customer name', value: st.manualName, oninput: (e) => { st.manualName = e.target.value; renderSend(); } }),
       // Everything on the order goes (the gate doesn't remove items, owner 19 Dec). Added spares/extras can be taken off.
       st.added.length > 0 && h('div.chips', h('span.small', 'Added:'),
-        st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, icon('x'), a.extra || a.box, a.reserved ? ' (reserved spare)' : a.spare ? ' (spare)' : ''))),
-      h('details.more', { open: st.added.some((a) => !a.reserved) || showNote },
+        st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, icon('x'), a.extra || a.box, a.spare ? ' (spare)' : ''))),
+      h('details.more', { open: st.added.length > 0 || showNote },
         h('summary', 'Add a spare / extra box, or a note'),
         h('div.row', addIn, h('button.sm.ghost', { onclick: () => addBox(addIn.value) }, 'Add')),
         noteIn || h('button.link', { onclick: () => { showNote = true; renderPicked(); } }, '+ Note for pickup'))));
@@ -167,6 +165,7 @@ export function checkinView(ctx) {
   async function send() {
     const it = itemsNow();
     if (sel && custOrders(sel).length && !confirm(`${fullName(sel)} has already been checked in. Send another car for them?`)) return;
+    if (sel && needsPaying(sel) && !confirm(`${fullName(sel)} needs to pay at the shop first. Have they paid?`)) return;
     sending = true; renderSend();
     try {
       await createOrder({ reg: st.reg, customerId: sel?.id || null, customerName: sel ? [sel.surname, sel.first].filter(Boolean).join(', ') : st.manualName.trim(), address: sel?.address || '', ...it, note: st.note.trim() }, ctx.user, testMode);
@@ -195,7 +194,7 @@ export function checkinView(ctx) {
     h('h2', 'Recent check-ins'), recent));
 
   const offs = [
-    watchCustomers((d) => { customers = d.customers; spares = d.spares; renderResults(); }, (e) => toast(e.message)),
+    watchCustomers((d) => { customers = withReservedSpares(d.customers, d.spares); spares = d.spares; renderResults(); }, (e) => toast(e.message)),
     watchOrders((o) => { orders = o; renderRecent(); if (!sel && !manual) renderResults(); }, (e) => toast(e.message)),
     watchSettings((x) => { testMode = !!x?.testMode; }),
   ];

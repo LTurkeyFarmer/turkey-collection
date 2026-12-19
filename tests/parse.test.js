@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp } from '../src/parse.js';
+import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares } from '../src/parse.js';
 
 // Same shape as the owner's sample spreadsheet (Dec 2026), plus test boxes used in the sample chat.
 const rows = [
@@ -93,4 +93,19 @@ test('a cell can hold several boxes and extras ("35, 36" / "12 & Beef")', () => 
   const { customers } = parseCustomerRows([['Name', 'Surname', 'Box Number', 'Box Number'], ['Pat', 'Lee', '35, 36', '12 & Beef']]);
   assert.deepEqual(customers[0].boxes, ['35', '36', '12']);
   assert.deepEqual(customers[0].extras, ['Beef']);
+});
+
+test('reserved spares: ordinary box on the customer, new customers findable, counted as spares not unknown boxes', () => {
+  const customers = [{ id: 'r2', first: 'Carl', surname: 'Carter', address: '', boxes: ['3'], extras: [] }];
+  let spares = [{ box: '54', weight: 6.1 }, { box: '55', weight: 4.8 }];
+  spares = spares.map(spareAssigner('54', { first: 'Jo', surname: 'Bloggs', needsPaying: true }));
+  spares = spares.map(spareAssigner('55', { customer: customers[0] }));
+  const list = withReservedSpares(customers, spares);
+  assert.deepEqual(list[0].boxes, ['3', '55']);
+  const jo = searchCustomers(list, 'bloggs')[0];
+  assert.deepEqual(jo.boxes, ['54']); assert.equal(jo.reserved[0].needsPaying, true);
+  const s = computeStats(customers, spares, [{ at: new Date(), status: 'done', boxes: ['54'], spareBoxes: [], extras: [] }]);
+  assert.equal(s.spares.gone, 1); assert.deepEqual(s.unknownBoxes, []);
+  assert.equal(s.spares.list.find((x) => x.box === '55').status, 'assigned');
+  assert.equal(spares.map(spareAssigner('54', null))[0].assignedName, undefined, 'unassign clears it');
 });

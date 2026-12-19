@@ -99,7 +99,8 @@ function itemBars(s) {
     s.spares.total ? ['Spare turkeys', s.spares.gone, s.spares.total, 'k-done'] : null].filter(Boolean);
   if (!rows.length) return null;
   return h('div.donutcard', h('h3', 'Extras and spares'), h('div.ibars', rows.map(([k, gone, due, cls]) =>
-    h('div.ibar', { title: `${k}: ${gone} of ${due} gone` }, h('div.ihead', h('span', k), h('b', `${gone} / ${due}`)),
+    h('div.ibar', { title: `${k}: ${gone} of ${due} gone` },
+      h('div.ihead', cls === 'k-done' ? h('button.link.ilink', { onclick: showSpares }, k) : h('span', k), h('b', `${gone} / ${due}`)),
       h('div.itrack', h('span.' + cls, { style: `width:${pct(gone, due)}%` }))))));
 }
 
@@ -130,12 +131,13 @@ function chart(slots) {
 
 // Spares tile: tap "See list" to open the spare boxes (box, weight, where it is) just below the tiles.
 let openSp = false;
+function showSpares() {
+  openSp = true; const d = document.getElementById('spares'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
 function sparesTile(sp) {
   const assigned = sp.list.filter((r) => r.status === 'assigned').length;
   const t = tile('Spare turkeys', `${sp.total - sp.gone} left`, `${sp.gone} of ${sp.total} gone` + (assigned ? ` · ${assigned} reserved` : ''));
-  if (sp.total) t.append(h('button.link.sm.seelist', { onclick: () => {
-    openSp = true; const d = document.getElementById('spares'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-  } }, 'See list'));
+  if (sp.total) t.append(h('button.link.sm.seelist', { onclick: showSpares }, 'See list'));
   return t;
 }
 function sparesList(sp, onAssign, customers) {
@@ -144,7 +146,8 @@ function sparesList(sp, onAssign, customers) {
   const rows = [...sp.list].sort((a, b) => order[a.status] - order[b.status] || (+a.box || 0) - (+b.box || 0) || String(a.box).localeCompare(String(b.box)));
   const left = rows.filter((r) => r.status === 'left');
   const kg = (w) => (w != null ? `${Math.round(w * 10) / 10} kg` : '–');
-  const label = (r) => ({ left: 'Available', assigned: `Reserved for ${r.assignedName || 'a customer'}`, queued: 'At pickup', gone: 'Gone' }[r.status]);
+  const label = (r) => ({ left: 'Available', assigned: `Reserved for ${r.assignedName || 'a customer'}${r.assignedTo ? '' : ' (new)'}${r.needsPaying ? ' · to pay' : ''}`,
+    queued: 'At pickup', gone: 'Gone' }[r.status]);
   return h('details', { id: 'spares', open: openSp, ontoggle: (e) => { openSp = e.currentTarget.open; } },
     h('summary', `Spare turkeys (${left.length} available of ${sp.total})`),
     h('button.sm.ghost', { onclick: () => download('spare-turkeys.csv', toCSV([['Box', 'Weight (kg)', 'Status'],
@@ -158,31 +161,45 @@ function sparesList(sp, onAssign, customers) {
           r.status === 'assigned' ? h('button.sm.ghost', { onclick: () => confirm(`Take spare ${r.box} back from ${r.assignedName}?`) && onAssign(r, null) }, 'Unassign') : null))))));
 }
 
-// Assign a spare turkey to a customer on the list. It is only reserved: when that customer is checked in at the
-// gate as usual, check-in adds the spare to their order. Lives on document.body so live refreshes don't wipe the search.
+// Assign a spare turkey to a customer on the list, or to a new customer. It is only reserved: from then on it is an
+// ordinary box on that customer, and the gate checks them in as usual (a new customer is found by name too).
+// "Needs paying" tells the gate to send them to the shop first. Lives on document.body so live refreshes don't wipe it.
 function assignDialog(spare, onAssign, customers) {
   document.getElementById('assign')?.remove();
-  const results = h('div.aresults');
-  const q = h('input', { type: 'search', placeholder: 'Surname or first name', autocomplete: 'off', spellcheck: false,
-    oninput: () => render() });
-  q.setAttribute('autocorrect', 'off');
   const err = h('p.warn');
   const close = () => box.remove();
+  const pay = h('input', { type: 'checkbox' });
+  const save = async (a, btn) => {
+    btn.disabled = true;
+    try { await onAssign(spare, { ...a, needsPaying: pay.checked }); close(); }
+    catch (x) { err.textContent = 'Not saved: ' + (x.message || x); btn.disabled = false; }
+  };
+  const results = h('div.aresults');
+  const q = h('input', { type: 'search', placeholder: 'Surname or first name', autocomplete: 'off', spellcheck: false, oninput: () => render() });
+  q.setAttribute('autocorrect', 'off');
   function render() {
     const found = q.value.trim() ? searchCustomers(customers, q.value).slice(0, 8) : [];
-    results.replaceChildren(...(q.value.trim() && !found.length ? [h('p.hint', 'No match. The customer must be on the list.')]
-      : found.map((c) => h('button.result', { onclick: async (e) => {
-        e.currentTarget.disabled = true;
-        try { await onAssign(spare, c); close(); } catch (x) { err.textContent = 'Not saved: ' + (x.message || x); e.currentTarget.disabled = false; }
-      } }, h('div.rname', h('b', c.surname), ' ', c.first), c.address && h('div.small', c.address),
+    results.replaceChildren(...(q.value.trim() && !found.length ? [h('p.hint', 'Not on the list — add them as a new customer below.')]
+      : found.map((c) => h('button.result', { onclick: (e) => save({ customer: c }, e.currentTarget) },
+        h('div.rname', h('b', c.surname), ' ', c.first), c.address && h('div.small', c.address),
         h('div.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((x) => h('span.chip.extra', x)))))));
   }
+  const first = h('input', { placeholder: 'First name', maxLength: 60, autocomplete: 'off' });
+  const sur = h('input', { placeholder: 'Surname', maxLength: 60, autocomplete: 'off' });
+  const addNew = h('button.sm', { onclick: (e) => {
+    const f = first.value.trim(), s2 = sur.value.trim();
+    if (!s2) { err.textContent = 'Enter at least a surname for the new customer.'; sur.focus(); return; }
+    save({ first: f, surname: s2 }, e.currentTarget);
+  } }, 'Assign to new customer');
   const box = h('div.overlay', { id: 'assign', onkeydown: (e) => { if (e.key === 'Escape') close(); } },
     h('div.card.assign',
-      h('h1', `Assign spare turkey ${spare.box}`),
-      h('p.small', (spare.weight != null ? `${Math.round(spare.weight * 10) / 10} kg. ` : '') +
-        'Pick the customer. When they are checked in at the gate, this turkey is added to their order.'),
-      q, results, err, h('button.link', { onclick: close }, 'Cancel')));
+      h('h1', `Assign box ${spare.box}`),
+      h('p.small', (spare.weight != null ? `Spare turkey, ${Math.round(spare.weight * 10) / 10} kg. ` : 'Spare turkey. ') +
+        'From now on it is an ordinary box on their order; the gate checks them in as usual.'),
+      h('label.check', pay, ' Needs paying — the gate sends them to the shop first'),
+      h('h3', 'Customer on the list'), q, results,
+      h('h3', 'Or a new customer'), h('div.row', first, sur), addNew,
+      err, h('button.link', { onclick: close }, 'Cancel')));
   document.body.append(box);
   q.focus();
 }

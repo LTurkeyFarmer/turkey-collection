@@ -62,6 +62,32 @@ export function parseCustomerRows(rows) {
   return { customers, spares, problems };
 }
 
+/* ---- Spare turkeys reserved by an admin ---- */
+// Returns a map function for meta.spares that (un)assigns spare BOX. a = null (unassign) | { customer } (on the list)
+// | { first, surname } (new customer); a.needsPaying = pay at the shop before pickup.
+export const spareAssigner = (BOX, a) => (spare) => {
+    // a = null (unassign) | { customer } (on the list) | { first, surname } (new customer); a.needsPaying (pay at shop first)
+    if (spare.box !== BOX) return spare;
+    const { assignedTo, assignedName, assignedFirst, assignedSurname, needsPaying, ...rest } = spare;
+    if (!a) return rest;
+    const c = a.customer;
+    return { ...rest, assignedTo: c ? c.id : null, assignedFirst: c ? c.first || '' : a.first, assignedSurname: c ? c.surname || '' : a.surname,
+      assignedName: [c ? c.surname : a.surname, c ? c.first : a.first].filter(Boolean).join(', '), needsPaying: !!a.needsPaying };
+  };
+
+/** Check-in's customer list: the sheet's customers plus one entry per spare reserved for a NEW customer, so the gate
+ * finds them by name like anyone else. Reserved spares become ordinary boxes on that customer (no "spare" label). */
+export function withReservedSpares(customers, spares) {
+  const forId = new Map();
+  for (const s of spares) if (s.assignedName && s.assignedTo) (forId.get(s.assignedTo) || forId.set(s.assignedTo, []).get(s.assignedTo)).push(s);
+  const out = customers.map((c) => (forId.has(c.id) ? { ...c, boxes: [...c.boxes, ...forId.get(c.id).map((s) => s.box)], reserved: forId.get(c.id) } : c));
+  for (const s of spares) if (s.assignedName && !s.assignedTo) {
+    out.push({ id: 'spare-' + s.box, first: s.assignedFirst || '', surname: s.assignedSurname || '', address: '', phone: '', notes: '',
+      boxes: [s.box], extras: [], weightOrdered: null, weightBoxed: s.weight ?? null, reserved: [s], newCustomer: true });
+  }
+  return out;
+}
+
 export const fullName = (c) => [c.first, c.surname].filter(Boolean).join(' ');
 
 /** Search for check-in: names first (surname, first name; surname-starts-with ranks first). Only if no name matches,
@@ -182,9 +208,10 @@ export function pickupsFromChat(txt, customers, spares) {
 export function computeStats(customers, spares, pickups, now = new Date(), slotMins = 15) {
   const gone = new Set(), queued = new Set(), spareGone = new Set(), spareQueued = new Set(), extraGone = new Map(), custHas = new Map();
   const live = pickups.filter((p) => p.status !== 'cancelled');
+  const spareSet = new Set(spares.map((s) => s.box)); // reserved spares go on orders as ordinary boxes
   for (const p of live) {
     const done = p.status === undefined || p.status === 'done';
-    for (const b of p.boxes) (done ? gone : queued).add(b);
+    for (const b of p.boxes) (spareSet.has(b) ? (done ? spareGone : spareQueued) : (done ? gone : queued)).add(b);
     for (const b of p.spareBoxes || []) (done ? spareGone : spareQueued).add(b);
     for (const e of p.extras || []) if (done && e.customerId) extraGone.set(`${e.customerId}|${lc(e.item)}`, true);
   }
@@ -227,7 +254,7 @@ export function computeStats(customers, spares, pickups, now = new Date(), slotM
   return {
     due, collected, inQueue, remaining: due - collected - inQueue,
     spares: { total: spares.length, gone: spares.filter((s) => spareGone.has(s.box)).length,
-      list: spares.map((s) => ({ ...s, status: spareGone.has(s.box) ? 'gone' : spareQueued.has(s.box) ? 'queued' : s.assignedTo ? 'assigned' : 'left' })) },
+      list: spares.map((s) => ({ ...s, status: spareGone.has(s.box) ? 'gone' : spareQueued.has(s.box) ? 'queued' : s.assignedName ? 'assigned' : 'left' })) },
     extras, customers: { total: customers.length, done: custDone, part: custPart, none: custNone },
     notCollected,
     cars: live.length, firstAt: times[0] || null, lastAt: times[times.length - 1] || null,
@@ -238,7 +265,7 @@ export function computeStats(customers, spares, pickups, now = new Date(), slotM
     queueNow: waiting.length,
     longestWaitingSec: waiting.length ? Math.max(...waiting.map((p) => (now - p.at) / 1000)) : null,
     oldestWaitingAt: waiting.length ? new Date(Math.min(...waiting.map((p) => +p.at))) : null,
-    unknownBoxes: [...new Set(live.flatMap((p) => p.boxes).filter((b) => !allBoxes.includes(b)))],
+    unknownBoxes: [...new Set(live.flatMap((p) => p.boxes).filter((b) => !allBoxes.includes(b) && !spareSet.has(b)))],
   };
 }
 

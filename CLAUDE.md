@@ -26,10 +26,13 @@ and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) 
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV; donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
 ticking each second with the pickup border colours; **Spare turkeys** tile → "See list" opens box / weight / status
-(available, reserved, at pickup, gone) + CSV. **Assign** reserves an available spare for a customer on the list
-(search + tap; stored as `assignedTo`/`assignedName` on `customers/meta.spares`, no rule change); **Unassign** undoes
-it. The usual process follows: when that customer is checked in, check-in adds the spare to the order ("reserved
-spare", removable) and shows it in the order check (owner, 19 Dec). Re-uploading the customer list wipes reservations)), Log
+(available, reserved, at pickup, gone) + CSV ("Spare turkeys" in the Extras box opens it too). **Assign** reserves a
+spare for a customer on the list or a **new customer** (first + surname), optional **Needs paying**; stored on
+`customers/meta.spares` (`assignedTo` id|null, `assignedName/First/Surname`, `needsPaying`; no rule change).
+**Unassign** undoes it. Then it's just an order (owner, 19 Dec): `withReservedSpares()` makes the spare an ordinary
+box on the customer (new customers appear in check-in search); pickup shows a normal box, no "spare", no name; gate
+sees "Needs paying — send to the shop" + a confirm on Send. Stats count spare numbers on orders as spares. Re-upload
+of the customer list wipes reservations), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **Team chat** (`src/chat.js`): tab on the left edge of every screen; tap → type → Send → it closes; flashes with a
@@ -66,7 +69,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   preferred this one (Gemini version left on unpushed local branch only; brief pack: GEMINI-BRIEF).
 
 ## Run / test / deploy
-- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 8 tests).
+- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 9 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
   download blocked) — runs in GitHub Actions on every push (15 rule tests incl. chat passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
@@ -99,8 +102,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   orders (`season == year`, ~600 docs, well inside 50k reads/day).
 - Box numbers are matched as text (`boxKey`): numbers are boxes, words in a box column are extras ("Beef").
   "Spare" rows = spare boxes, counted separately (owner: box numbers unique; spares shown separately).
-- Pickup shows the name **only when the car has extras** (Beef, Lamb…) **or spare turkeys** (added 19 Dec for
-  assigned spares), as `SURNAME, First`; no addresses on pickup
+- Pickup shows the name **only when the car has extras** (Beef, Lamb…), as `SURNAME, First` (not for spares, owner); no addresses on pickup
   (owner, 19 Dec). Check-in stores `customerName` as `Surname, First` from 19 Dec (older orders, manual names and
   WhatsApp imports keep `First Surname`; pickup shows names without a comma as typed). Extras in purple. Notes show
   on all 3 cards — check-in uses the note when an extra is under a different name to the order.
