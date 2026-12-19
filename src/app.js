@@ -101,7 +101,9 @@ if (demo) {
     if (wasOwner) { go('admin'); return; }
     step = 'checking your staff access';
     // Staff (live: approval, role change or removal applies straight away) or waiting to be let in.
-    let shownRole = null;
+    // undefined = nothing shown yet. Must not start as null: a person not yet let in has role null, and
+    // null === null would skip the join request and leave them on "Loading…" (bug until 19 Dec).
+    let shownRole;
     cleanup.push(onSnapshot(doc(db, 'staff', user.uid), async (s) => {
       const role = s.exists() ? s.data().role : null;
       if (role === shownRole) return;

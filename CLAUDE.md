@@ -108,8 +108,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Open items
 - Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
   `firestore.rules` change must again be published in the console.
-- "Loading…" hang (19 Dec): owner's business account (the owner) gets in; his personal account (non-owner, staff
-  route: staff doc → join request, or a staff view) hangs. Cause not yet known. Loading now shows
+- FIXED 19 Dec: anyone not yet let in hung on "Loading…" (v1 bug: `shownRole` started as null, so role null was
+  "no change" and the join request was never sent). Owner to confirm with his personal account → waiting screen. Loading now shows
   the version and, after 20 s, a Details line naming the step it stuck on — get that line from the owner.
 - Check-in, 2nd car for a customer: extras are not sent (`pick()` in `checkin.js`) and, since the untick toggles went,
   nothing on screen says so (order check still shows the extra). Mark them "already sent" or send them — owner to say.
