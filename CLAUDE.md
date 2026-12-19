@@ -62,12 +62,9 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Security is all in `firestore.rules` (pickup may only mark done/undo; check-in may only create/cancel orders;
   customer data readable by staff only).
 - Branding: Lydiard Turkeys slate blue `#4A6580` (logo/icons copied from Farm Jobs). Status colours only for waits.
-- **Look** (19 Dec 2026, polished with unslop by Damir Sokolovsky, CC BY 4.0, credit kept in `style.css`): slate
-  is the one accent; neutral ramp + hairlines, no heavy shadows; radii 6/10/14/18 (`--r-*` vars); sentence-case
-  labels; line icons via `icon()` in `ui.js` (inline SVG built with createElementNS, no emoji); box numbers are kraft
-  box-label tags with a punched hole (`.chip.box`, `.pbox`) everywhere. Pickup keeps weights 700–800 on regs/boxes
-  on purpose (read from metres away). Test-mode hazard stripes kept on purpose. Owner tried a Gemini redesign and
-  preferred this one (Gemini version left on unpushed local branch only; brief pack: GEMINI-BRIEF).
+- **Look** (19 Dec, unslop by Damir Sokolovsky, CC BY 4.0, credit in `style.css`): slate the one accent, hairlines,
+  `--r-*` radii, line icons via `icon()` (no emoji), kraft box-label tags for box numbers; pickup keeps heavy weights
+  on purpose; test-mode stripes on purpose. Owner preferred it to a Gemini redesign (unpushed local branch only).
 
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats + data-layer check, 10 tests).
