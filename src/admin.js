@@ -36,7 +36,8 @@ export function adminView(ctx) {
   const dash = () => {
     if (!customers.length) return h('p.hint', 'Upload the customer list first (Customers tab).');
     return h('div', settings?.testMode ? h('p.warnbox', 'Test mode: showing test check-ins only.') : null,
-      dashboard(computeStats(customers, spares, shown().map(orderToPickup)), { live: true }),
+      dashboard(computeStats(customers, spares, shown().map(orderToPickup)), { live: true,
+        green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS }),
       h('div.row', h('button.ghost', { onclick: exportLog }, 'Download full log (CSV)')));
   };
 

@@ -236,6 +236,7 @@ export function computeStats(customers, spares, pickups, now = new Date(), slotM
     maxWaitSec: waits.length ? Math.max(...waits) : null,
     queueNow: waiting.length,
     longestWaitingSec: waiting.length ? Math.max(...waiting.map((p) => (now - p.at) / 1000)) : null,
+    oldestWaitingAt: waiting.length ? new Date(Math.min(...waiting.map((p) => +p.at))) : null,
     unknownBoxes: [...new Set(live.flatMap((p) => p.boxes).filter((b) => !allBoxes.includes(b)))],
   };
 }

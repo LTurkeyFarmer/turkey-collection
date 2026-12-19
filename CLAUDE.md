@@ -23,7 +23,9 @@ Comments column (owner's sample sheet has no Notes column yet — add one and re
 down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
 and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) for mistakes.
 **Admin** (Google sign-in; owner = first to claim): live dashboard (boxes due / collected / at pickup / remaining,
-spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV), Log
+spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV; donuts for
+boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
+ticking each second with the pickup border colours), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
@@ -133,6 +135,9 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Check-in inputs (vehicle, name search, add box) have autocorrect/autocomplete/spellcheck off via `noAssist()` as
   attributes (owner, 19 Dec). Never pass `autocorrect` through `h()` props: Safari's property is boolean, 'off' = on.
   iOS may still show the predictive bar on some keyboards; it only inserts if tapped.
+- `.pickup`, `.done`, `.idle` are screen/state classes — never reuse them on small elements (a `.sw.pickup` swatch
+  went `position:fixed`). Dashboard chart colours: `--c-stock/--c-pickup/--c-done` (validated for colour blindness),
+  separate from the wait colours. `h()` treats a first child of 0 as content (`props != null`; it used to vanish).
 - `.pickup.idle` is the whole pickup screen's no-cars state (blue border; the e2e test checks it). The empty-queue
   message box is `.empty` — never style `.idle` on its own or it hits the whole screen.
 - Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.

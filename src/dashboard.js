@@ -5,9 +5,8 @@ import { fullName, toCSV } from './parse.js';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel', label), h('div.tvalue', value), sub ? h('div.tsub', sub) : null);
 
-export function dashboard(stats, { title = '', live = true } = {}) {
+export function dashboard(stats, { title = '', live = true, green = 3, amber = 5 } = {}) {
   const s = stats;
-  const bar = h('div.progress', h('span.done', { style: `width:${pct(s.collected, s.due)}%` }), h('span.queued', { style: `width:${pct(s.inQueue, s.due)}%` }));
   return h('div.dash',
     title && h('h2', title),
     h('div.tiles',
@@ -17,19 +16,90 @@ export function dashboard(stats, { title = '', live = true } = {}) {
       tile('Remaining', s.remaining, `${pct(s.remaining, s.due)}%`, '.big'),
       tile('Spares', `${s.spares.total - s.spares.gone} left`, `${s.spares.gone} of ${s.spares.total} gone`),
       ...Object.entries(s.extras).map(([k, v]) => tile(k, `${v.gone} / ${v.due}`, `${v.due - v.gone} still to go`))),
-    bar,
-    h('p.small', h('span.key.done'), ' collected  ', live ? [h('span.key.queued'), ' at pickup  '] : null, h('span.key.left'), ' remaining'),
+    h('div.donuts',
+      donut('Boxes', [
+        { label: 'Still in stock', value: s.remaining, cls: 'k-stock' },
+        live && { label: 'At pickup now', value: s.inQueue, cls: 'k-pickup' },
+        { label: 'Collected', value: s.collected, cls: 'k-done' }].filter(Boolean), 'boxes'),
+      donut('Customers', [
+        { label: 'Not yet', value: s.customers.none, cls: 'k-stock' },
+        { label: 'Part collected', value: s.customers.part, cls: 'k-pickup' },
+        { label: 'All collected', value: s.customers.done, cls: 'k-done' }], 'customers'),
+      itemBars(s)),
     h('div.tiles',
       tile('Customers done', s.customers.done, `${s.customers.part} part · ${s.customers.none} not yet`),
       tile('Cars', s.cars, s.firstAt ? `${fmtTime(s.firstAt)}–${fmtTime(s.lastAt)}` : ''),
       tile('Cars per hour', s.carsPerHour ? s.carsPerHour.toFixed(1) : '–', 'average'),
       live && tile('Avg wait', fmtDur(s.avgWaitSec), `longest ${fmtDur(s.maxWaitSec)}`),
-      live && tile('Waiting now', fmtDur(s.longestWaitingSec), 'longest current wait')),
+      live && waitTile(s.oldestWaitingAt, green, amber)),
     h('h3', `Cars checked in per ${s.slotMins} minutes`),
     chart(s.slots),
     s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', fmtTime(b.at)), ` (${plural(b.cars, 'car')})`])) : null,
     s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
     notCollected(s));
+}
+
+// Longest current wait: ticks every second and takes the pickup screen's border colours (blue = nobody waiting).
+function waitTile(since, green, amber) {
+  const el = h('div.tile.waitnow', { dataset: { since: since ? since.getTime() : '', green, amber } },
+    h('div.tlabel', 'Longest wait now'), h('div.tvalue', ''), h('div.tsub', `green < ${green} min · amber < ${amber} min`));
+  updateWait(el); startTicker();
+  return el;
+}
+function updateWait(el) {
+  const since = +el.dataset.since, v = el.querySelector('.tvalue');
+  el.classList.remove('idle', 'green', 'amber', 'red');
+  if (!since) { v.textContent = 'Nobody'; el.classList.add('idle'); return; }
+  const sec = Math.max(0, (Date.now() - since) / 1000), m = sec / 60;
+  v.textContent = fmtDur(sec);
+  el.classList.add(m < +el.dataset.green ? 'green' : m < +el.dataset.amber ? 'amber' : 'red');
+}
+let ticker = null;
+function startTicker() {
+  if (ticker) return;
+  ticker = setInterval(() => {
+    const els = document.querySelectorAll('.tile.waitnow');
+    if (!els.length) { clearInterval(ticker); ticker = null; return; } // left the dashboard
+    els.forEach(updateWait);
+  }, 1000);
+}
+
+const svgEl = (tag, attrs, text) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+// Part-to-whole ring for 2–3 parts. Legend beside it carries the numbers (colour is never the only cue).
+function donut(title, parts, unit) {
+  const total = parts.reduce((a, p) => a + p.value, 0);
+  const R = 42, C = 2 * Math.PI * R, GAP = total && parts.filter((p) => p.value).length > 1 ? 2 : 0;
+  const svg = svgEl('svg', { viewBox: '0 0 100 100', class: 'donut', role: 'img', 'aria-label': `${title}: ` + parts.map((p) => `${p.label} ${p.value}`).join(', ') });
+  svg.append(svgEl('circle', { cx: 50, cy: 50, r: R, class: 'track' }));
+  let at = 0;
+  for (const p of parts) {
+    if (!p.value) continue;
+    const len = (p.value / total) * C;
+    const seg = svgEl('circle', { cx: 50, cy: 50, r: R, class: 'seg ' + p.cls,
+      'stroke-dasharray': `${Math.max(len - GAP, 0.01)} ${C}`, 'stroke-dashoffset': -at, transform: 'rotate(-90 50 50)' });
+    seg.append(svgEl('title', {}, `${p.label}: ${p.value} (${pct(p.value, total)}%)`));
+    svg.append(seg); at += len;
+  }
+  svg.append(svgEl('text', { x: 50, y: 49, class: 'dtotal' }, total));
+  svg.append(svgEl('text', { x: 50, y: 62, class: 'dunit' }, unit));
+  return h('div.donutcard', h('h3', title), h('div.donutrow', svg,
+    h('ul.dlegend', parts.map((p) => h('li', h('span.sw.' + p.cls), h('span.dl', p.label), h('b', p.value), h('span.small', ` ${pct(p.value, total)}%`))))));
+}
+
+// Extras (Beef, Lamb…) and spare boxes: gone out of due, one bar each.
+function itemBars(s) {
+  const rows = [...Object.entries(s.extras).map(([k, v]) => [k, v.gone, v.due, 'extra']),
+    s.spares.total ? ['Spare boxes', s.spares.gone, s.spares.total, 'k-done'] : null].filter(Boolean);
+  if (!rows.length) return null;
+  return h('div.donutcard', h('h3', 'Extras and spares'), h('div.ibars', rows.map(([k, gone, due, cls]) =>
+    h('div.ibar', { title: `${k}: ${gone} of ${due} gone` }, h('div.ihead', h('span', k), h('b', `${gone} / ${due}`)),
+      h('div.itrack', h('span.' + cls, { style: `width:${pct(gone, due)}%` }))))));
 }
 
 function chart(slots) {
