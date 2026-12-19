@@ -30,8 +30,9 @@ export function pickupView(ctx) {
           (o.boxes || []).map((b) => h('span.pbox', b)),
           (o.spareBoxes || []).map((b) => h('span.pbox.spare', b, h('small', 'spare'))),
           extras.map((e) => h('span.pextra', e))),
-        // Name only matters for extras (Beef, Lamb…), shown as SURNAME, First. No address. Notes on every card.
-        extras.length > 0 && o.customerName && h('div.pname', pickupName(o.customerName)),
+        // Name only matters for extras (Beef, Lamb…) and spare turkeys assigned to someone, shown as SURNAME, First.
+        // No address. Notes on every card.
+        (extras.length > 0 || (o.spareBoxes || []).length > 0) && o.customerName && h('div.pname', pickupName(o.customerName)),
         o.note && h('div.pnote', icon('note'), o.note)),
       // Right column: timer + Loaded button, always visible however small the card.
       h('div.pside', h('span.elapsed', ''), i < 2 && h('span.small', 'In ' + fmtTime(o.checkinAt)),

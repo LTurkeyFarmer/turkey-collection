@@ -180,12 +180,12 @@ export function pickupsFromChat(txt, customers, spares) {
  * status: 'queued' (sent, not yet loaded) | 'done' | undefined (WhatsApp = treated as done).
  */
 export function computeStats(customers, spares, pickups, now = new Date(), slotMins = 15) {
-  const gone = new Set(), queued = new Set(), spareGone = new Set(), extraGone = new Map(), custHas = new Map();
+  const gone = new Set(), queued = new Set(), spareGone = new Set(), spareQueued = new Set(), extraGone = new Map(), custHas = new Map();
   const live = pickups.filter((p) => p.status !== 'cancelled');
   for (const p of live) {
     const done = p.status === undefined || p.status === 'done';
     for (const b of p.boxes) (done ? gone : queued).add(b);
-    for (const b of p.spareBoxes || []) if (done) spareGone.add(b);
+    for (const b of p.spareBoxes || []) (done ? spareGone : spareQueued).add(b);
     for (const e of p.extras || []) if (done && e.customerId) extraGone.set(`${e.customerId}|${lc(e.item)}`, true);
   }
   const allBoxes = customers.flatMap((c) => c.boxes);
@@ -226,7 +226,8 @@ export function computeStats(customers, spares, pickups, now = new Date(), slotM
   const hours = (times.length > 1 ? (times[times.length - 1] - times[0]) / 3600000 : 0);
   return {
     due, collected, inQueue, remaining: due - collected - inQueue,
-    spares: { total: spares.length, gone: spares.filter((s) => spareGone.has(s.box)).length },
+    spares: { total: spares.length, gone: spares.filter((s) => spareGone.has(s.box)).length,
+      list: spares.map((s) => ({ ...s, status: spareGone.has(s.box) ? 'gone' : spareQueued.has(s.box) ? 'queued' : 'left' })) },
     extras, customers: { total: customers.length, done: custDone, part: custPart, none: custNone },
     notCollected,
     cars: live.length, firstAt: times[0] || null, lastAt: times[times.length - 1] || null,

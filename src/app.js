@@ -167,7 +167,7 @@ function offerOverlay(user, d) {
   if (d.pendingOwnerUid !== user.uid) return;
   const at = d.pendingAt?.toDate?.();
   if (at && Date.now() - at.getTime() > 7 * 86400000) return; // expired
-  const box = h('div.overlay#offer', h('div.center',
+  const box = h('div.overlay', { id: 'offer' }, h('div.center',
     h('div.big-icon', icon('key')), h('h1', 'Become the owner?'),
     h('p', `${d.ownerName || 'The current owner'} wants to hand Turkey Collection over to you (${user.displayName || 'this account'}).`),
     h('p.small', 'The owner is the top admin: uploads the customer list, lets staff in, and can hand ownership on later. Only accept if you expected this.'),

@@ -5,7 +5,7 @@ import { fullName, toCSV } from './parse.js';
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel', label), h('div.tvalue', value), sub ? h('div.tsub', sub) : null);
 
-export function dashboard(stats, { title = '', live = true, green = 3, amber = 5 } = {}) {
+export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null } = {}) {
   const s = stats;
   return h('div.dash',
     title && h('h2', title),
@@ -14,8 +14,9 @@ export function dashboard(stats, { title = '', live = true, green = 3, amber = 5
       tile('Collected', s.collected, `${pct(s.collected, s.due)}%`, '.ok'),
       live && tile('At pickup now', s.inQueue, s.queueNow ? `${plural(s.queueNow, 'car')} waiting` : 'none waiting'),
       tile('Remaining', s.remaining, `${pct(s.remaining, s.due)}%`, '.big'),
-      tile('Spares', `${s.spares.total - s.spares.gone} left`, `${s.spares.gone} of ${s.spares.total} gone`),
+      sparesTile(s.spares),
       ...Object.entries(s.extras).map(([k, v]) => tile(k, `${v.gone} / ${v.due}`, `${v.due - v.gone} still to go`))),
+    sparesList(s.spares, live ? onAssignSpare : null),
     h('div.donuts',
       donut('Boxes', [
         { label: 'Still in stock', value: s.remaining, cls: 'k-stock' },
@@ -95,7 +96,7 @@ function donut(title, parts, unit) {
 // Extras (Beef, Lamb…) and spare boxes: gone out of due, one bar each.
 function itemBars(s) {
   const rows = [...Object.entries(s.extras).map(([k, v]) => [k, v.gone, v.due, 'extra']),
-    s.spares.total ? ['Spare boxes', s.spares.gone, s.spares.total, 'k-done'] : null].filter(Boolean);
+    s.spares.total ? ['Spare turkeys', s.spares.gone, s.spares.total, 'k-done'] : null].filter(Boolean);
   if (!rows.length) return null;
   return h('div.donutcard', h('h3', 'Extras and spares'), h('div.ibars', rows.map(([k, gone, due, cls]) =>
     h('div.ibar', { title: `${k}: ${gone} of ${due} gone` }, h('div.ihead', h('span', k), h('b', `${gone} / ${due}`)),
@@ -125,6 +126,62 @@ function chart(slots) {
     if (i % Math.ceil(slots.length / 8) === 0) svg.append(el('text', { x: x + w / 2, y: H - 8, 'text-anchor': 'middle', class: 'axis' }, fmtTime(sl.at)));
   });
   return h('div.chartwrap', svg);
+}
+
+// Spares tile: tap "See list" to open the spare boxes (box, weight, where it is) just below the tiles.
+let openSp = false;
+function sparesTile(sp) {
+  const t = tile('Spare turkeys', `${sp.total - sp.gone} left`, `${sp.gone} of ${sp.total} gone`);
+  if (sp.total) t.append(h('button.link.sm.seelist', { onclick: () => {
+    openSp = true; const d = document.getElementById('spares'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  } }, 'See list'));
+  return t;
+}
+function sparesList(sp, onAssign) {
+  if (!sp.total) return null;
+  const order = { left: 0, queued: 1, gone: 2 };
+  const rows = [...sp.list].sort((a, b) => order[a.status] - order[b.status] || (+a.box || 0) - (+b.box || 0) || String(a.box).localeCompare(String(b.box)));
+  const left = rows.filter((r) => r.status === 'left');
+  const kg = (w) => (w != null ? `${Math.round(w * 10) / 10} kg` : '–');
+  return h('details', { id: 'spares', open: openSp, ontoggle: (e) => { openSp = e.currentTarget.open; } },
+    h('summary', `Spare turkeys (${left.length} available of ${sp.total})`),
+    h('button.sm.ghost', { onclick: () => download('spare-turkeys.csv', toCSV([['Box', 'Weight (kg)', 'Status'],
+      ...rows.map((r) => [r.box, r.weight ?? '', { left: 'Available', queued: 'At pickup', gone: 'Gone' }[r.status]])])) }, 'Download list (CSV)'),
+    h('table.tbl', h('thead', h('tr', h('th', 'Box'), h('th', 'Weight'), h('th', 'Status'), onAssign && h('th', ''))),
+      h('tbody', rows.map((r) => h('tr' + (r.status === 'gone' ? '.spare' : ''),
+        h('td', h('span.chip.box', r.box)), h('td.num', kg(r.weight)),
+        h('td', { left: 'Available', queued: 'At pickup', gone: 'Gone' }[r.status]),
+        onAssign && h('td.actions', r.status === 'left' ? h('button.sm', { onclick: () => assignDialog(r, onAssign) }, 'Assign') : null))))));
+}
+
+// Assign a spare turkey to a customer: asks for their name + vehicle, then sends it to the pickup queue in their name.
+// Lives on document.body (not #app) so live dashboard refreshes don't wipe what's being typed.
+function assignDialog(spare, onAssign) {
+  document.getElementById('assign')?.remove();
+  const name = h('input', { placeholder: 'e.g. Smith, Jane', maxLength: 100, autocomplete: 'off' });
+  const reg = h('input', { placeholder: 'Reg letters, or Walk', maxLength: 12, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false,
+    oninput: () => { reg.value = reg.value.toUpperCase(); err.textContent = ''; } });
+  reg.setAttribute('autocorrect', 'off');
+  const note = h('input', { placeholder: 'Optional, e.g. phoned ahead', maxLength: 300 });
+  const err = h('p.warn');
+  name.addEventListener('input', () => { err.textContent = ''; });
+  const close = () => box.remove();
+  const go = h('button.big', { onclick: async () => {
+    const n = name.value.trim(), r = reg.value.trim().toUpperCase();
+    if (!n) { err.textContent = 'Enter the customer’s name.'; name.focus(); return; }
+    if (!r) { err.textContent = 'Enter the vehicle (reg letters, Bike or Walk).'; reg.focus(); return; }
+    go.disabled = true; err.textContent = '';
+    try { await onAssign(spare, { name: n, reg: r, note: note.value.trim() }); close(); }
+    catch (e) { err.textContent = 'Not sent: ' + (e.message || e); go.disabled = false; }
+  } }, 'Send to pickup');
+  const box = h('div.overlay', { id: 'assign', onkeydown: (e) => { if (e.key === 'Escape') close(); } },
+    h('div.card.assign',
+      h('h1', `Assign spare turkey ${spare.box}`),
+      h('p.small', spare.weight != null ? `${Math.round(spare.weight * 10) / 10} kg` : 'Weight not on the list'),
+      h('label', 'Customer name', name), h('label', 'Vehicle', reg), h('label', 'Note for pickup', note),
+      err, go, h('button.link', { onclick: close }, 'Cancel')));
+  document.body.append(box);
+  name.focus();
 }
 
 let openNC = false; // keep open across live refreshes

@@ -238,3 +238,11 @@ svg.donut .dunit { text-anchor:middle; font-size:9px; fill:var(--muted); }
 .tile.waitnow.green { border-color:var(--green); background:var(--green-bg); } .tile.waitnow.green .tvalue { color:var(--green); }
 .tile.waitnow.amber { border-color:var(--amber); background:var(--amber-bg); } .tile.waitnow.amber .tvalue { color:var(--amber-ink); }
 .tile.waitnow.red { border-color:var(--red); background:var(--red-bg); } .tile.waitnow.red .tvalue { color:var(--red); }
+.tile .seelist { padding:0; margin-top:.2em; font-size:.85em; }
+.tbl td.num { font-variant-numeric:tabular-nums; }
+.overlay .assign { max-width:420px; margin:12vh auto 0; text-align:left; }
+.overlay .assign h1 { font-size:1.3em; margin:0; }
+.overlay .assign label { display:block; margin:.7em 0 0; font-size:.9em; color:var(--text2); }
+.overlay .assign label input { margin-top:.25em; color:var(--ink); font-size:1.05em; }
+.overlay .assign button.big { width:100%; margin-top:1em; }
+.overlay .assign button.link { display:block; margin:.4em auto 0; }

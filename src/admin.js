@@ -1,7 +1,7 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural } from './ui.js';
 import {
-  demo, resetDemo, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
+  demo, resetDemo, createOrder, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
   completeOrder, undoComplete, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, toCSV, fullName } from './parse.js';
@@ -37,7 +37,11 @@ export function adminView(ctx) {
     if (!customers.length) return h('p.hint', 'Upload the customer list first (Customers tab).');
     return h('div', settings?.testMode ? h('p.warnbox', 'Test mode: showing test check-ins only.') : null,
       dashboard(computeStats(customers, spares, shown().map(orderToPickup)), { live: true,
-        green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS }),
+        green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS,
+        onAssignSpare: async (spare, d) => {
+          await createOrder({ reg: d.reg, customerId: null, customerName: d.name, address: '', boxes: [], spareBoxes: [spare.box], extras: [], note: d.note }, ctx.user, !!settings?.testMode);
+          toast(`Spare ${spare.box} sent to pickup for ${d.name}`);
+        } }),
       h('div.row', h('button.ghost', { onclick: exportLog }, 'Download full log (CSV)')));
   };
 
