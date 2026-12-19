@@ -85,15 +85,15 @@ Demo with no backend: https://lturkeyfarmer.github.io/turkey-collection/?demo (l
 ## 6. Current state (19 Dec 2026, end of build session)
 - Done: full v1 + test mode, ownership handover, seasons/Years with weekday vs weekend, WhatsApp save-as-history,
   perspective pickup queue, minimal-tap check-in. All CI green; site live with real Firebase config.
-- Not verified by Claude (owner to confirm): Google sign-in provider enabled, authorised domain added, Firestore
-  created in London, **latest rules published**, owner claimed with the farm account, customer list uploaded.
+- Owner reported 19 Dec that setup is "all sorted": Google sign-in provider, authorised domain, Firestore in London,
+  latest rules published, owner claimed, customer list uploaded. (Owner's word — Claude cannot see the console.)
 - Collection days: around **Tue 22 Dec 2026** (the boss may stay on WhatsApp this year without a tested trial —
   then use WhatsApp import → Save as history).
 
 ## 7. Next steps (in order)
-1. Owner publishes the latest `firestore.rules` (link in §3) and confirms SETUP steps 2–5.
-2. Owner signs in with the farm Google account → "I'm the owner" → Admin → Customers → upload the real sheet →
-   check the problems list (duplicate boxes, rows with no box).
+1. ~~Owner publishes the latest `firestore.rules` and confirms SETUP steps 2–5~~ — reported done 19 Dec.
+2. ~~Owner signs in with the farm Google account → "I'm the owner" → Admin → Customers → upload the real sheet →
+   check the problems list (duplicate boxes, rows with no box).~~ — reported done 19 Dec.
 3. Real-device rehearsal in test mode: one phone as Check-in, the iPad as Pickup (tap **Start**; silent switch off;
    check ping + screen stays awake), a few made-up cars, Undo, Cancel.
 4. Admin → Settings → **Finish testing** (type DELETE) before the real day.

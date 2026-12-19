@@ -58,7 +58,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Firebase project created and web config filled in `src/config.js` (19 Dec, from the owner's screenshot — if
   sign-in says "API key not valid", re-check the apiKey characters against the console).
   `GOOGLE_CLIENT_ID` set (19 Dec; client 481172829238-…, origin https://lturkeyfarmer.github.io added by owner).
-  Owner to confirm SETUP steps 2–5 (Google provider, authorised domain, Firestore London, rules published).
+  Owner reported 19 Dec "all sorted": SETUP steps 2–5, latest rules published, owner claimed, customer list
+  uploaded (owner's word; Claude can't see the console).
 - Boss may not adopt it this year without testing → WhatsApp import is the fallback; customer list still uploaded.
 - Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`).
 
@@ -84,10 +85,9 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
 
 ## Open items
-- `firestore.rules` changed again 19 Dec (handover, test mode, seasons, WhatsApp history) — owner must publish the
-  latest `firestore.rules` in the console (Firestore → Rules) before using the app.
-- GitHub Pages is on and the site is live with the full config (every deploy since 19 Dec green).
-  Next: owner signs in with the farm account → "I'm the owner" → uploads the customer list → real-device test.
+- Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
+  `firestore.rules` change must again be published in the console.
+- Before the day: real-device rehearsal in test mode, then Admin → Settings → **Finish testing** (not confirmed).
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
 - Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,
