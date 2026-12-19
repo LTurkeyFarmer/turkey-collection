@@ -275,15 +275,34 @@ export function adminView(ctx) {
   function testCard() {
     const on = !!settings?.testMode;
     const nTest = orders.filter((o) => o.test).length;
-    return h('section.card' + (on ? '.danger-zone' : ''), h('h3', 'Test mode: ', on ? 'ON' : 'off'),
-      on ? [h('p', 'Check-ins are marked as test and show with a striped banner. Use it to rehearse with real phones and the iPad.'),
-        h('p.small', `Finishing testing deletes the ${plural(nTest, 'test check-in')} and starts recording for real. Real check-ins and other years are never touched.`),
-        h('button.danger', { onclick: async () => {
-          if (prompt(`Finish testing? This deletes ${plural(nTest, 'test check-in')} for good. Type DELETE to confirm.`) !== 'DELETE') return;
-          try { const n = await finishTesting(); toast(`Test mode off — deleted ${n} test check-ins`); } catch (e) { toast(e.message, 6000); }
-        } }, 'Finish testing (delete test data)')]
-        : [h('p.small', 'Turn on before next year\'s rehearsal. Real check-ins (this year and past years) are kept.'),
-          h('button.ghost', { onclick: () => confirm('Turn test mode on? New check-ins will be marked as test until you finish testing.') && setTestMode(true) }, 'Turn test mode on')]);
+    const today = new Date().setHours(0, 0, 0, 0);
+    const realToday = orders.filter((o) => !o.test && (asDate(o.checkinAt)?.getTime() || 0) >= today).length;
+    if (!on) return h('section.card', h('h3', 'Test mode: off'),
+      h('p.small', 'Turn on to rehearse with real phones and the iPad. Real check-ins (this year and past years) are kept.'),
+      h('p.warnbox', h('b', 'Never turn test mode on during a live collection day. '), 'Real cars waiting would vanish from the dashboard and log until testing finished, and test cars would mix into the real pickup queue.'),
+      h('button.ghost', { onclick: () => {
+        const msg = realToday
+          ? `STOP: ${plural(realToday, 'real check-in')} today. This looks like a live collection day.\n\nTurning test mode on now hides real cars from the dashboard and log, and test cars would go into the real pickup queue.\n\nType TEST to turn it on anyway.`
+          : 'Turn test mode on?\n\nOnly do this when no real collection is happening today. New check-ins are marked as test until you finish testing.\n\nType TEST to confirm.';
+        if (prompt(msg)?.trim().toUpperCase() === 'TEST') setTestMode(true);
+      } }, 'Turn test mode on'));
+    const alsoCust = h('input', { type: 'checkbox', checked: true });
+    const wipe = async (finish) => {
+      const c = alsoCust.checked;
+      const what = [plural(nTest, 'test check-in'), "today's chat and alerts", c ? 'the customer list (incl. spare reservations and contacted ticks)' : null].filter(Boolean).join(', ');
+      if (prompt(`${finish ? 'Finish testing' : 'Wipe test data'}? This deletes ${what} for good.\nReal check-ins and other years are kept.${c ? '\n\nUpload the real customer list again afterwards.' : ''}\n\nType DELETE to confirm.`) !== 'DELETE') return;
+      try {
+        const r = await finishTesting({ customers: c, finish });
+        toast(`${finish ? 'Test mode off — deleted' : 'Wiped'} ${plural(r.orders, 'test check-in')}${c ? ' and the customer list' : ''}`, 5000);
+      } catch (e) { toast('Not finished: ' + e.message, 6000); }
+    };
+    return h('section.card.danger-zone', h('h3', 'Test mode: ON'),
+      h('p', 'Check-ins are marked as test and show with a striped banner. Use it to rehearse with real phones and the iPad.'),
+      realToday ? h('p.warnbox', h('b', `${plural(realToday, 'real check-in')} today. `), 'Test mode should not be on during a live collection day — finish testing now.') : null,
+      h('p.small', `Wiping deletes the ${plural(nTest, 'test check-in')} (queue and pickups), today's chat and alerts, and — if ticked — the customer list. Real check-ins and other years are never touched.`),
+      h('label.chk', alsoCust, ' Also delete the customer list (then upload the real one)'),
+      h('div.row', h('button.ghost', { onclick: () => wipe(false) }, 'Wipe test data, stay in test mode'),
+        h('button.danger', { onclick: () => wipe(true) }, 'Finish testing (wipe and turn off)')));
   }
 
   function ownerCard() {

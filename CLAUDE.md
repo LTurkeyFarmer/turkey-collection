@@ -48,7 +48,10 @@ count on other devices (unseen = newer than this device's `turkey-chat-seen`). T
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
 uploaded in Admin → WhatsApp import gives the same dashboard; "Save as history" stores it as that year's real data.
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
-orders; "Finish testing" deletes `test == true` orders and turns it off. Turn on again each year to rehearse.
+orders. Settings → **Wipe test data** (stay in test mode) / **Finish testing** (wipe + off), type DELETE: deletes
+`test == true` orders, today's chat + alerts, and (ticked by default) the customer list + this year's `seasons` doc —
+real check-ins and other years kept. **Turn test mode on** needs typing TEST and warns never during a live day; if real
+check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to rehearse.
 **Years**: every order carries `season` (year). Pickup days = distinct check-in dates within a year, in order (Day 1,
 Day 2…), because the dates move each year; each day is labelled with its weekday and Weekday/Weekend, and a
 "Weekday vs weekend" profile (share of the day's cars per 15 min, averaged per day type) tests the owner's idea that
@@ -130,7 +133,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
   spare / extra"). Order check still shows the extra unmarked; a small "already sent" label would avoid confusion.
 - Before the day (owner's plan 19 Dec): rehearse on the LIVE app in test mode with the made-up 600-box sample sheet
-  (not in the repo) → **Finish testing** → re-upload the REAL list (with Phone/Email/Notes) → then assign spares. Not confirmed.
+  (not in the repo) → **Finish testing** (customer list ticked) → upload the REAL list (with Phone/Email/Notes) → then assign spares. Not confirmed.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
 - Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,

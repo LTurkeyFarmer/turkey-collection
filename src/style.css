@@ -307,3 +307,4 @@ button.send.alertbtn { background:var(--red); }
 .zoomlbl { font-size:.85em; color:var(--muted); display:flex; align-items:center; gap:.3em; }
 .zoomlbl select { width:auto; padding:.2em .4em; font-size:1em; }
 @media (max-width: 760px) { .zoomlbl { display:none; } }
+label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } label.chk input { width:auto; margin:0; }

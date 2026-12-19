@@ -14,11 +14,21 @@ export const watchSettings = (cb, err) => onSnapshot(doc(db, 'settings/app'), (s
 export const saveTimings = (greenMins, amberMins) => updateDoc(doc(db, 'settings/app'), { greenMins, amberMins });
 export const season = (d = new Date()) => d.getFullYear();
 export const setTestMode = (on) => updateDoc(doc(db, 'settings/app'), { testMode: !!on });
-/** Finish testing: delete every order made in test mode, then switch test mode off. Real data is never touched. */
-export async function finishTesting() {
-  const n = await deleteWhere(query(collection(db, 'orders'), where('test', '==', true)));
-  await setTestMode(false);
-  return n;
+/** Wipe test data: every order made in test mode, today's chat and alerts, and (optionally) the customer list with
+ * this year's season summary. Real (non-test) check-ins and other years are never touched. `finish` also turns test
+ * mode off. Returns counts. */
+export async function finishTesting({ customers = false, finish = true } = {}) {
+  const today = Timestamp.fromDate(new Date(new Date().setHours(0, 0, 0, 0)));
+  const orders = await deleteWhere(query(collection(db, 'orders'), where('test', '==', true)));
+  const chat = await deleteWhere(query(collection(db, 'chat'), where('at', '>=', today)));
+  const alerts = await deleteWhere(query(collection(db, 'alerts'), where('at', '>=', today)));
+  let cust = 0;
+  if (customers) {
+    cust = await deleteWhere(collection(db, 'customers'));
+    await deleteDoc(doc(db, 'seasons', String(new Date().getFullYear())));
+  }
+  if (finish) await setTestMode(false);
+  return { orders, chat, alerts, customers: cust };
 }
 async function deleteWhere(q) {
   const all = await getDocs(q);

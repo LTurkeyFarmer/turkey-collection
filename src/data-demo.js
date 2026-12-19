@@ -89,9 +89,15 @@ export const cancelOrder = async (id, user) => patch(id, { status: 'cancelled', 
 export const restoreOrder = async (id) => patch(id, { status: 'queued', cancelledAt: null, cancelledBy: null });
 const season = () => new Date().getFullYear();
 export const setTestMode = async (on) => { state.settings.testMode = !!on; save(); };
-export const finishTesting = async () => {
+export const finishTesting = async ({ customers = false, finish = true } = {}) => {
   const ids = Object.keys(state.orders).filter((id) => state.orders[id].test); ids.forEach((id) => delete state.orders[id]);
-  state.settings.testMode = false; save(); return ids.length;
+  const t = new Date().setHours(0, 0, 0, 0);
+  const chat = (state.chat || []).filter((m) => m.at >= t).length; state.chat = (state.chat || []).filter((m) => m.at < t);
+  const al = Object.entries(state.alerts || {}).filter(([, a]) => a.at >= t); al.forEach(([id]) => delete state.alerts[id]);
+  let cust = 0;
+  if (customers && state.customers) { cust = 1; state.customers = null; if (state.seasons) delete state.seasons[new Date().getFullYear()]; }
+  if (finish) state.settings.testMode = false;
+  save(); return { orders: ids.length, chat, alerts: al.length, customers: cust };
 };
 export const loadHistory = async () => ({ orders: list().filter((o) => !o.test), seasons: state.seasons || {} });
 export const saveWhatsAppHistory = async (pickups) => {

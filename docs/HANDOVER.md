@@ -55,3 +55,9 @@ iPhone export `_chat.txt` inside the zip: `[19/12/2026, 06:35:33] David: ATC 45`
   new customers to check-in search. Pickup shows a normal box, no "spare", no name. Check-in shows "Needs paying —
   send them to the shop" and asks "Have they paid?" on Send. Stats count spare numbers on orders as spares.
 - Re-uploading the customer list replaces `meta.spares`, so it wipes reservations: upload first, then assign.
+
+## Test mode wipe (19 Dec 2026)
+`finishTesting({ customers, finish })` in both data layers: deletes orders with `test == true`, `chat` and `alerts` with
+`at >= today 00:00`, and if `customers` the whole `customers` collection + `seasons/<this year>`; `finish` turns test
+mode off. Uses existing admin delete rights — no rule change. The customer list has no test flag, so the checkbox
+decides; uploading the real list afterwards is the owner's job (warned in the confirm).
