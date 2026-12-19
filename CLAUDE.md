@@ -18,7 +18,8 @@ spares** (typing a spare number is refused: "ask admin to assign it"); only admi
 who park up and go to the shop before joining the queue.
 Picked customer shows an **order check**: box(es) + extras, turkey weight ordered / boxed (with "x kg under/over";
 weights are per spreadsheet row = per customer, not per box) and the boss's notes from the sheet's Notes / Note /
-Comments column (owner's sample sheet has no Notes column yet — add one and re-upload, before real check-ins).
+Comments column. Owner's sheet has no Notes, Phone or Email column yet (19 Dec) — add them (headers: Phone / Mobile /
+Tel / Contact Number; Email / E-mail; leading 0 lost by Excel is restored) and re-upload BEFORE assigning spares.
 "Recent check-ins" lists only cars still waiting (and cancelled ones, to put back) — loaded cars drop off.
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
 (scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards
@@ -71,7 +72,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   on purpose; test-mode stripes on purpose.
 
 ## Run / test / deploy
-- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats + data-layer check, 10 tests).
+- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats + data-layer check, 12 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
   download blocked) — runs in GitHub Actions on every push (rule tests incl. chat + alerts run in CI).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode

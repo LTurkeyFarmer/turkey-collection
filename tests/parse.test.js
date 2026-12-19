@@ -118,3 +118,19 @@ test('data layers: every function data.js passes through exists in BOTH Firestor
     for (const n of names) assert.match(src, new RegExp(`export (async )?(function|const) ${n}\\b`), `${n} missing from ${f}`);
   }
 });
+
+test('contact columns: phone and email under common header names', () => {
+  for (const [ph, em] of [['Phone', 'Email'], ['Phone Number', 'Email Address'], ['Mobile', 'E-mail'], ['Telephone', 'e mail'], ['Contact Number', 'Email']]) {
+    const { customers } = parseCustomerRows([['Name', 'Surname', 'Address', ph, em, 'Box Number'], ['Jane', 'Smith', '1 Lane', '07700 900123', 'jane@example.com', 127]]);
+    assert.equal(customers[0].phone, '07700 900123', ph);
+    assert.equal(customers[0].email, 'jane@example.com', em);
+    assert.equal(customers[0].address, '1 Lane', 'Email Address must not be taken as the address');
+  }
+  const { customers } = parseCustomerRows([['Name', 'Surname', 'Box Number'], ['Jane', 'Smith', 127]]);
+  assert.equal(customers[0].phone, ''); assert.equal(customers[0].email, '');
+});
+
+test('phone numbers saved by Excel as numbers get their leading 0 back', () => {
+  const { customers } = parseCustomerRows([['Name', 'Surname', 'Mobile', 'Box Number'], ['A', 'B', 7700900123, 1], ['C', 'D', 447700900123, 2], ['E', 'F', '01793 123456', 3]]);
+  assert.deepEqual(customers.map((c) => c.phone), ['07700900123', '+447700900123', '01793 123456']);
+});

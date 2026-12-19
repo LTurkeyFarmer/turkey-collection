@@ -17,6 +17,8 @@ export const niceExtra = (v) => { const s = norm(v); return s ? s[0].toUpperCase
  * Columns whose header contains "box" hold box numbers (numbers) or extras ("Beef", "Lamb").
  * A row whose Name is "Spare" is a spare box. Returns { customers, spares, problems }.
  */
+// Excel stores 07700 900123 typed as a number as 7700900123 (leading 0 lost): put it back for UK numbers.
+const ukPhone = (p) => (/^[1-9]\d{9}$/.test(p) ? '0' + p : /^44\d{10}$/.test(p) ? '+' + p : p);
 export function parseCustomerRows(rows) {
   const problems = [];
   const hi = rows.findIndex((r) => r && r.some((c) => /^(name|first ?name|surname)$/i.test(norm(c))));
@@ -56,7 +58,7 @@ export function parseCustomerRows(rows) {
     if (!boxes.length && !extras.length) problems.push(`Row ${rowNo} (${first} ${surname}): no box number.`);
     customers.push({
       id: 'r' + rowNo, first, surname, address: cAddr >= 0 ? norm(r[cAddr]) : '',
-      phone: cPhone >= 0 ? norm(r[cPhone]) : '', email: cEmail >= 0 ? norm(r[cEmail]) : '', notes: cNotes >= 0 ? norm(r[cNotes]) : '',
+      phone: cPhone >= 0 ? ukPhone(norm(r[cPhone])) : '', email: cEmail >= 0 ? norm(r[cEmail]) : '', notes: cNotes >= 0 ? norm(r[cNotes]) : '',
       boxes, extras, weightOrdered: w(cWO), weightBoxed: w(cWB),
     });
   });
