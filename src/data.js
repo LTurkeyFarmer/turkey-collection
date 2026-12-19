@@ -11,6 +11,7 @@ export const watchOrders = pass('watchOrders'), watchQueue = pass('watchQueue');
 export const createOrder = pass('createOrder'), completeOrder = pass('completeOrder'), undoComplete = pass('undoComplete');
 export const cancelOrder = pass('cancelOrder'), restoreOrder = pass('restoreOrder'), deleteAllOrders = pass('deleteAllOrders');
 export const watchStaff = pass('watchStaff'), watchRequests = pass('watchRequests');
+export const offerOwnership = pass('offerOwnership'), cancelOwnershipOffer = pass('cancelOwnershipOffer');
 export const letIn = pass('letIn'), setRole = pass('setRole'), removeStaff = pass('removeStaff'), rejectRequest = pass('rejectRequest');
 export const { orderToPickup, sortOrders } = fire;
 export const resetDemo = () => demoImpl.resetDemo();

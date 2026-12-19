@@ -147,3 +147,4 @@ details { margin-top:1em; } summary { cursor:pointer; font-weight:700; padding:.
 .warnbox { background:#fff3f1; border:2px solid #f1c4bd; border-radius:12px; padding:.6em .9em; margin:.6em 0; }
 .danger-zone { border:2px solid #f1c4bd; }
 @media (max-width: 600px) { .log td:nth-child(6), .log th:nth-child(6) { display:none; } }
+label.check { display:flex; gap:.6em; align-items:center; margin:.6em 0; } label.check input { width:auto; transform:scale(1.3); }

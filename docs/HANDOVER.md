@@ -13,7 +13,8 @@
 | Data lives in | Firestore (europe-west2, London): customer list (names, addresses, box numbers), check-in log (vehicle marker, customer, times, staff display names) |
 
 ## Data model
-- `settings/app`: `ownerUid`, `claimedAt`, `greenMins` (3), `amberMins` (5).
+- `settings/app`: `ownerUid`, `ownerName`, `claimedAt`, `greenMins` (3), `amberMins` (5); handover: `pendingOwnerUid`,
+  `pendingOwnerName`, `pendingAt` (offer, 7-day expiry), `previousOwnerUid`, `transferredAt`.
 - `requests/{uid}`: `name`, `at` — people who signed in and want letting in.
 - `staff/{uid}`: `name`, `role` ('admin' | 'checkin' | 'pickup'), `addedAt`.
 - `customers/meta`: `chunks`, `count`, `spares: [{box, weight, row}]`, `fileName`, `uploadedAt`, `uploadedBy`.

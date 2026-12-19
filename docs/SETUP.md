@@ -65,3 +65,26 @@ If it says **"unauthorized domain"**: redo step 3.
 https://lturkeyfarmer.github.io/turkey-collection/?demo — runs entirely in one browser with made-up customers.
 Open check-in and pickup in two tabs of the same browser (or use the Admin / Check-in / Pickup links at the top).
 Nothing is shared between devices in demo mode.
+
+## Handing the app to a new owner (and them on to the next)
+There are three layers. The in-app step is enough for running collection day; the other two matter if the new
+owner should also control the code and the Firebase project.
+
+**1. In the app (owner role)** — no codes or links to leak; the new owner proves who they are by signing in.
+1. New owner opens https://lturkeyfarmer.github.io/turkey-collection/ and signs in with **their own** Google account.
+2. You: Admin → **Staff** → let them in (any job).
+3. You: Admin → **Settings** → **Owner** → pick them → tick/untick "Keep me as an admin" → **Offer ownership**.
+4. They open the app (or refresh) → **"Become the owner?"** → **Accept**. The offer expires after 7 days and you
+   can cancel it until they accept. Only the person you picked can accept (enforced by `firestore.rules`).
+5. They can then remove you on the Staff tab, and later hand it on the same way.
+
+**2. Firebase project** (`turkey-collection-5f783`): https://console.firebase.google.com/project/turkey-collection-5f783/settings/iam →
+Add member → their Google account → role **Owner**. (Lets them publish rules and recover the app.)
+Remove yourself afterwards if you should no longer have access.
+
+**3. Code** (GitHub `LTurkeyFarmer`): only needed if they will change the app. The repo lives on the farm's GitHub
+account, so whoever holds that account controls the code.
+
+**Lost owner (left, lost their Google account):** someone with Firebase project access opens
+https://console.firebase.google.com/project/turkey-collection-5f783/firestore/data → `settings` → `app` → edit
+`ownerUid` to the new person's user ID (Firebase console → Authentication → Users → User UID column).

@@ -2,7 +2,7 @@
 import { h, mount, toast, fmtTime, fmtDur, asDate, download, plural } from './ui.js';
 import {
   demo, resetDemo, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, deleteAllOrders, orderToPickup,
-  completeOrder, undoComplete, cancelOrder, restoreOrder, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
+  completeOrder, undoComplete, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, toCSV, fullName } from './parse.js';
 import { dashboard } from './dashboard.js';
@@ -176,8 +176,37 @@ export function adminView(ctx) {
           if (prompt(`This deletes all ${orders.length} check-ins for good. Type DELETE to confirm.`) !== 'DELETE') return;
           const n = await deleteAllOrders(); toast(`Deleted ${n}`);
         } }, 'Clear all check-ins')),
+      ownerCard(),
       demo && h('section.card', h('h3', 'Demo'), h('button.ghost', { onclick: () => confirm('Reset the demo data?') && resetDemo() }, 'Reset demo data')));
   };
+
+  function ownerCard() {
+    const iAmOwner = demo || settings?.ownerUid === ctx.user.uid;
+    const card = h('section.card', h('h3', 'Owner'), h('p', 'Owner: ', h('b', iAmOwner ? 'you' : settings?.ownerName || 'someone else')));
+    if (!iAmOwner) return card;
+    const pend = settings?.pendingOwnerUid;
+    if (pend) {
+      const at = asDate(settings.pendingAt);
+      const expired = at && Date.now() - at.getTime() > 7 * 86400000;
+      card.append(h('p', expired ? 'Offer to ' : 'Waiting for ', h('b', settings.pendingOwnerName || 'them'),
+        expired ? ' has expired.' : ` to accept (offered ${at ? at.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}, expires after 7 days). They see the offer when they open the app.`),
+        h('button.ghost', { onclick: () => cancelOwnershipOffer().then(() => toast('Offer cancelled')) }, expired ? 'Clear' : 'Cancel offer'));
+      return card;
+    }
+    const others = staff.filter((p) => p.id !== ctx.user.uid);
+    if (!others.length) { card.append(h('p.small', 'To hand over: ask the new owner to open the app and sign in, let them in on the Staff tab (any job), then come back here.')); return card; }
+    const sel = h('select', others.map((p) => h('option', { value: p.id }, `${p.name} (${ROLE_NAMES[p.role] || p.role})`)));
+    const keep = h('input', { type: 'checkbox', checked: true });
+    card.append(h('p.small', 'Hands the app to someone already on the Staff list. They must accept, signed in with their own Google account, within 7 days. Until they accept, nothing changes and you can cancel.'),
+      h('div.row', h('span', 'New owner:'), sel),
+      h('label.check', keep, ' Keep me as an admin afterwards (the new owner can remove me)'),
+      h('button.danger', { onclick: async () => {
+        const p = others.find((x) => x.id === sel.value);
+        if (!confirm(`Offer ownership of Turkey Collection to ${p.name}? Once they accept, only they can hand it on.`)) return;
+        try { await offerOwnership(p, keep.checked, ctx.user); toast(`Offer sent — ${p.name} accepts when they next open the app`); } catch (e) { toast(e.message, 6000); }
+      } }, 'Offer ownership'));
+    return card;
+  }
 
   mount(root); render();
   const typing = () => body.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
@@ -185,7 +214,7 @@ export function adminView(ctx) {
   const offs = [
     watchCustomers((d) => { customers = d.customers; spares = d.spares; meta = d.meta; rerender(); }, (e) => toast(e.message)),
     watchOrders((o) => { orders = o; rerender(); }, (e) => toast(e.message)),
-    watchSettings((s) => { settings = s; }),
+    watchSettings((s) => { settings = s; if (tab === 'settings') rerender(); }),
   ];
   if (!demo) offs.push(watchStaff((s) => { staff = s; if (tab === 'staff') rerender(); }), watchRequests((r) => { requests = r; rerender(); }));
   else offs.push(watchStaff((s) => { staff = s; }), watchRequests((r) => { requests = r; }));

@@ -1,6 +1,7 @@
 import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, disableNetwork, enableNetwork } from 'firebase/firestore';
 import { db, configured, signIn, logOut, onUser, emulator, useGoogleButton, renderGoogleButton } from './fb.js';
-import { h, mount, toast } from './ui.js';
+import { h, mount, toast, $ } from './ui.js';
+import { acceptOwnership, declineOwnership } from './data-fire.js';
 import { demo } from './data.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 import { checkinView } from './checkin.js';
@@ -81,7 +82,14 @@ if (demo) {
     mount(screen('Loading…'));
     const settings = await getDoc(doc(db, 'settings/app'));
     if (!settings.exists()) return claimScreen(user);
-    if (settings.data().ownerUid === user.uid) { startRouting(user, 'admin'); return; }
+    const wasOwner = settings.data().ownerUid === user.uid;
+    // Live: reload if ownership moves to/from this person; show an ownership offer made to them.
+    cleanup.push(onSnapshot(doc(db, 'settings/app'), (s2) => {
+      const d = s2.data() || {};
+      if ((d.ownerUid === user.uid) !== wasOwner) { location.reload(); return; }
+      offerOverlay(user, d);
+    }, () => {}));
+    if (wasOwner) { startRouting(user, 'admin'); return; }
     // Staff (live: approval, role change or removal applies straight away) or waiting to be let in.
     let shownRole = null;
     cleanup.push(onSnapshot(doc(db, 'staff', user.uid), async (s) => {
@@ -112,9 +120,28 @@ function claimScreen(user) {
     h('button.big', {
       onclick: async () => {
         if (!confirm(`Make ${user.displayName || 'this account'} the owner of Turkey Collection? This cannot be changed from the app.`)) return;
-        await setDoc(doc(db, 'settings/app'), { ownerUid: user.uid, claimedAt: serverTimestamp(), greenMins: DEFAULT_GREEN_MINS, amberMins: DEFAULT_AMBER_MINS });
+        await setDoc(doc(db, 'settings/app'), { ownerUid: user.uid, ownerName: (user.displayName || '').slice(0, 100), claimedAt: serverTimestamp(), greenMins: DEFAULT_GREEN_MINS, amberMins: DEFAULT_AMBER_MINS });
         location.reload();
       },
     }, "I'm the owner — set it up"),
     h('button.link', { onclick: logOut }, 'Sign out')));
+}
+
+// Someone offered this person ownership (Admin → Settings → Hand over). They must accept, signed in as themselves.
+function offerOverlay(user, d) {
+  $('#offer')?.remove();
+  if (d.pendingOwnerUid !== user.uid) return;
+  const at = d.pendingAt?.toDate?.();
+  if (at && Date.now() - at.getTime() > 7 * 86400000) return; // expired
+  const box = h('div.overlay#offer', h('div.center',
+    h('div.big-emoji', '🔑'), h('h1', 'Become the owner?'),
+    h('p', `${d.ownerName || 'The current owner'} wants to hand Turkey Collection over to you (${user.displayName || 'this account'}).`),
+    h('p.small', 'The owner is the top admin: uploads the customer list, lets staff in, and can hand ownership on later. Only accept if you expected this.'),
+    h('button.big', { onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      try { await acceptOwnership(user, d); toast('You are now the owner'); setTimeout(() => location.reload(), 800); }
+      catch (err) { toast('Could not accept: ' + err.message, 6000); e.currentTarget.disabled = false; }
+    } }, 'Accept — make me the owner'),
+    h('button.link', { onclick: () => declineOwnership().then(() => box.remove()) }, 'Decline')));
+  document.body.append(box);
 }

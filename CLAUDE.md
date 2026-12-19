@@ -26,7 +26,8 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 - `src/parse.js` pure logic (spreadsheet → customers, WhatsApp → pickups, stats) — unit tested in Node.
 - `src/data.js` switches between `data-fire.js` (Firestore) and `data-demo.js` (`?demo`: localStorage, tabs synced
   by storage events, made-up customers). Views: `checkin.js`, `pickup.js`, `admin.js`, `dashboard.js`.
-- Roles: `settings/app.ownerUid` (one-time claim) + `staff/{uid}.role` = admin | checkin | pickup; hash routes
+- Roles: `settings/app.ownerUid` (first claim; handed over by owner offer → named staff member accepts within 7
+  days: `pendingOwnerUid/Name/At`, `previousOwnerUid`, `transferredAt`) + `staff/{uid}.role` = admin | checkin | pickup; hash routes
   `#admin` `#checkin` `#pickup` (admins can open all three).
 - Security is all in `firestore.rules` (pickup may only mark done/undo; check-in may only create/cancel orders;
   customer data readable by staff only).
@@ -65,10 +66,15 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
   "Spare" rows = spare boxes, counted separately (owner: box numbers unique; spares shown separately).
 - Pickup shows customer name on every card (owner: name matters for Beef etc.); extras in purple.
 - Queue is strictly first-in order; any of the top three can be marked loaded. No reordering (so no drag UI needed).
+- Ownership handover by in-app offer + accept (owner's request: he tests/admins, then hands to the real owner,
+  repeatable). Chosen over a code/link/email: nothing secret to leak or forward; identity = Google sign-in.
+  Recovery if the owner is lost: edit `settings/app.ownerUid` in the Firebase console (docs/SETUP.md).
 - No "test mode" like Farm Jobs; instead Admin → Settings → Clear all check-ins (type DELETE).
 - Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
 
 ## Open items
+- `firestore.rules` changed 19 Dec (ownership handover) — owner must re-publish rules in the console if they
+  published the earlier version.
 - GitHub Pages is on and the site is live with the full config (deploy verified 19 Dec, version b65cba23b5).
   Next: owner signs in with the farm account → "I'm the owner" → uploads the customer list → real-device test.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).

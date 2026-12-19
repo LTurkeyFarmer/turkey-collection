@@ -11,6 +11,19 @@ const CHUNK = 250; // customers per document (a Firestore document holds at most
 export const watchSettings = (cb, err) => onSnapshot(doc(db, 'settings/app'), (s) => cb(s.exists() ? s.data() : null), err);
 export const saveTimings = (greenMins, amberMins) => updateDoc(doc(db, 'settings/app'), { greenMins, amberMins });
 
+/* Ownership handover: owner offers to someone already in Staff; they accept within 7 days (enforced by rules). */
+export async function offerOwnership(person, keepMeAsAdmin, user) {
+  if (keepMeAsAdmin) await setDoc(doc(db, 'staff', user.uid), { name: (user.displayName || 'Previous owner').slice(0, 100), role: 'admin', addedAt: serverTimestamp() });
+  else await deleteDoc(doc(db, 'staff', user.uid)).catch(() => {});
+  await updateDoc(doc(db, 'settings/app'), { pendingOwnerUid: person.id, pendingOwnerName: (person.name || '').slice(0, 100), pendingAt: serverTimestamp() });
+}
+export const cancelOwnershipOffer = () => updateDoc(doc(db, 'settings/app'), { pendingOwnerUid: null, pendingOwnerName: null, pendingAt: null });
+export const declineOwnership = cancelOwnershipOffer;
+export const acceptOwnership = (user, current) => updateDoc(doc(db, 'settings/app'), {
+  ownerUid: user.uid, ownerName: (user.displayName || '').slice(0, 100), previousOwnerUid: current.ownerUid,
+  transferredAt: serverTimestamp(), pendingOwnerUid: null, pendingOwnerName: null, pendingAt: null,
+});
+
 /** Customer list lives in customers/meta + customers/c0, c1… (few documents = few reads). */
 export function watchCustomers(cb, err) {
   return onSnapshot(collection(db, 'customers'), (s) => {

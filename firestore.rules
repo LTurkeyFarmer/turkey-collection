@@ -1,6 +1,6 @@
 rules_version = '2';
 // Turkey Collection security rules. Paste into Firebase console > Firestore > Rules, then Publish.
-// Roles: owner (first to claim, settings/app.ownerUid) and staff/{uid}.role = 'admin' | 'checkin' | 'pickup'.
+// Roles: owner (first to claim, settings/app.ownerUid; handed over by offer + accept) and staff/{uid}.role = 'admin' | 'checkin' | 'pickup'.
 // Admins (and the owner) can do everything. Check-in can send cars (orders) and cancel them.
 // Pickup can only mark an order done, or undo that. Nobody outside staff can read customer data.
 service cloud.firestore {
@@ -23,13 +23,33 @@ service cloud.firestore {
     match /settings/app {
       allow read: if signedIn();
       allow create: if signedIn() && !claimed()
-        && request.resource.data.keys().hasOnly(['ownerUid', 'claimedAt', 'greenMins', 'amberMins'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'claimedAt', 'greenMins', 'amberMins'])
         && request.resource.data.ownerUid == request.auth.uid;
-      // Only the colour timings can change; the owner can never be changed from the app.
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['greenMins', 'amberMins'])
-        && okMins(request.resource.data.greenMins) && okMins(request.resource.data.amberMins)
-        && request.resource.data.amberMins > request.resource.data.greenMins;
+      // Admins: colour timings only.
+      allow update: if (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['greenMins', 'amberMins'])
+          && okMins(request.resource.data.greenMins) && okMins(request.resource.data.amberMins)
+          && request.resource.data.amberMins > request.resource.data.greenMins)
+        // Ownership handover, step 1: the owner offers it to someone already let in as staff (or cancels).
+        || (isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingOwnerUid', 'pendingOwnerName', 'pendingAt'])
+          && (request.resource.data.pendingOwnerUid == null
+              || (request.resource.data.pendingOwnerUid != request.auth.uid
+                  && exists(/databases/$(db)/documents/staff/$(request.resource.data.pendingOwnerUid))
+                  && request.resource.data.pendingAt == request.time)))
+        // Step 2: that person, signed in as themselves, accepts within 7 days. Nobody else can take it.
+        || (signedIn() && resource.data.get('pendingOwnerUid', null) == request.auth.uid
+          && request.time < resource.data.pendingAt + duration.value(7, 'd')
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['ownerUid', 'ownerName', 'previousOwnerUid', 'transferredAt', 'pendingOwnerUid', 'pendingOwnerName', 'pendingAt'])
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.previousOwnerUid == resource.data.ownerUid
+          && request.resource.data.transferredAt == request.time
+          && request.resource.data.pendingOwnerUid == null)
+        // ...or declines.
+        || (signedIn() && resource.data.get('pendingOwnerUid', null) == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingOwnerUid', 'pendingOwnerName', 'pendingAt'])
+          && request.resource.data.pendingOwnerUid == null);
     }
 
     // Anyone signed in can ask to join; an admin lets them in by creating /staff/{uid} with a role.

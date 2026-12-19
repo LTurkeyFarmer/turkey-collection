@@ -57,3 +57,5 @@ export const letIn = async (req, role) => { state.staff[req.id] = { name: req.na
 export const setRole = async (uid, role) => { state.staff[uid].role = role; save(); };
 export const removeStaff = async (uid) => { delete state.staff[uid]; save(); };
 export const rejectRequest = async (uid) => { delete state.requests[uid]; save(); };
+export const offerOwnership = async () => { throw new Error('Not available in the demo'); };
+export const cancelOwnershipOffer = async () => {};

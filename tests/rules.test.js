@@ -96,6 +96,27 @@ test('staff: only admins let people in; requests are private', async () => {
 
 test('settings can be claimed only once', async () => {
   await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'settings/app')));
-  await assertSucceeds(setDoc(doc(as('u1'), 'settings/app'), { ownerUid: 'u1', claimedAt: serverTimestamp(), greenMins: 3, amberMins: 5 }));
+  await assertSucceeds(setDoc(doc(as('u1'), 'settings/app'), { ownerUid: 'u1', ownerName: 'U', claimedAt: serverTimestamp(), greenMins: 3, amberMins: 5 }));
   await assertFails(setDoc(doc(as('u2'), 'settings/app'), { ownerUid: 'u2', claimedAt: serverTimestamp(), greenMins: 3, amberMins: 5 }));
+});
+
+test('ownership handover: owner offers to staff, only that person accepts', async () => {
+  // Offer must be to existing staff, not self, not a stranger
+  await assertFails(updateDoc(doc(as('boss'), 'settings/app'), { pendingOwnerUid: 'stranger', pendingOwnerName: 'S', pendingAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(as('adm'), 'settings/app'), { pendingOwnerUid: 'chk', pendingOwnerName: 'C', pendingAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(as('boss'), 'settings/app'), { pendingOwnerUid: 'chk', pendingOwnerName: 'C', pendingAt: serverTimestamp() }));
+  const accept = (uid, prev = 'boss') => ({ ownerUid: uid, ownerName: 'X', previousOwnerUid: prev, transferredAt: serverTimestamp(), pendingOwnerUid: null, pendingOwnerName: null, pendingAt: null });
+  await assertFails(updateDoc(doc(as('adm'), 'settings/app'), accept('adm')));
+  await assertFails(updateDoc(doc(as('chk'), 'settings/app'), { ...accept('chk'), greenMins: 9 }));
+  await assertSucceeds(updateDoc(doc(as('chk'), 'settings/app'), accept('chk')));
+  // old owner is now nobody special; new owner can offer it on
+  await assertFails(updateDoc(doc(as('boss'), 'settings/app'), { pendingOwnerUid: 'adm', pendingOwnerName: 'A', pendingAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(as('chk'), 'settings/app'), { pendingOwnerUid: 'adm', pendingOwnerName: 'A', pendingAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(as('adm'), 'settings/app'), { pendingOwnerUid: null, pendingOwnerName: null, pendingAt: null })); // decline
+});
+
+test('ownership offer expires after 7 days', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'settings/app'),
+    { pendingOwnerUid: 'chk', pendingOwnerName: 'C', pendingAt: new Date(Date.now() - 8 * 86400000) }));
+  await assertFails(updateDoc(doc(as('chk'), 'settings/app'), { ownerUid: 'chk', ownerName: 'X', previousOwnerUid: 'boss', transferredAt: serverTimestamp(), pendingOwnerUid: null, pendingOwnerName: null, pendingAt: null }));
 });
