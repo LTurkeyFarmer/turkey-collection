@@ -20,7 +20,14 @@ export function adminView(ctx) {
   const shown = () => orders.filter((o) => !!o.test === !!settings?.testMode);
   const body = h('div.tabbody');
   const tabs = h('nav.tabs');
-  const root = h('div.app.admin', topbar(ctx, 'Admin'), tabs, body);
+  // Laptop screen: full width, and a zoom the admin picks (kept per device). CSS zoom scales everything at once.
+  const ZOOMS = [70, 80, 90, 100, 110, 125];
+  const zoomNow = () => { const z = +localStorage.getItem('turkey-admin-zoom'); return ZOOMS.includes(z) ? z : 100; };
+  const zoomSel = h('select.zoom', { title: 'Zoom', 'aria-label': 'Zoom', onchange: (e) => { localStorage.setItem('turkey-admin-zoom', e.target.value); applyZoom(); } },
+    ZOOMS.map((z) => h('option', { value: z, selected: z === zoomNow() }, z + '%')));
+  const root = h('div.app.admin', topbar(ctx, 'Admin', h('label.zoomlbl', 'Zoom ', zoomSel)), tabs, body);
+  const applyZoom = () => { root.style.zoom = zoomNow() === 100 ? '' : String(zoomNow() / 100); };
+  applyZoom();
 
   function renderTabs() {
     tabs.replaceChildren(...TABS.map(([k, label]) => h('button' + (k === tab ? '.on' : ''), { onclick: () => { tab = k; sessionStorage.setItem('adminTab', k); render(); } },
