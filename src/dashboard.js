@@ -97,7 +97,8 @@ export function groupDays(orders) {
       const peak = [...slots].sort((a, b) => b[1] - a[1])[0];
       const waits = os.filter((o) => o.doneAtD).map((o) => (o.doneAtD - o.at) / 1000);
       const times = os.map((o) => o.at).sort((a, b) => a - b);
-      return { day: i + 1, date: os[0].at, cars: os.length, boxes: os.reduce((a, o) => a + (o.boxes || []).length + (o.spareBoxes || []).length, 0),
+      const wd = os[0].at.getDay();
+      return { day: i + 1, date: os[0].at, weekday: os[0].at.toLocaleDateString('en-GB', { weekday: 'long' }), weekend: wd === 0 || wd === 6, cars: os.length, boxes: os.reduce((a, o) => a + (o.boxes || []).length + (o.spareBoxes || []).length, 0),
         first: times[0], last: times[times.length - 1], slots, peak: peak ? { at: peak[0], cars: peak[1] } : null,
         avgWait: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
         source: os.some((o) => o.source === 'whatsapp') ? 'WhatsApp' : 'App' };
@@ -115,17 +116,18 @@ export function yearsView({ orders, seasons }) {
   const ymax = Math.max(1, ...all.flatMap((d) => [...d.slots.values()]));
   const dayNums = [...new Set(all.map((d) => d.day))].sort();
   return h('div.years',
-    h('table.tbl', h('thead', h('tr', ['Year', 'Day', 'Date', 'Cars', 'Boxes', 'First–last', `Busiest ${SLOT} min`, 'Avg wait', 'From'].map((x) => h('th', x)))),
+    h('table.tbl', h('thead', h('tr', ['Year', 'Day', 'Date', 'Type', 'Cars', 'Boxes', 'First–last', `Busiest ${SLOT} min`, 'Avg wait', 'From'].map((x) => h('th', x)))),
       h('tbody', years.flatMap((y) => y.days.map((d, i) => h('tr',
         h('td', i === 0 ? h('b', y.year) : ''), h('td', `Day ${d.day}`),
         h('td', d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })),
-        h('td', d.cars), h('td', d.boxes), h('td', `${fmtTime(d.first)}–${fmtTime(d.last)}`),
+        h('td', d.weekend ? 'Weekend' : 'Weekday'), h('td', d.cars), h('td', d.boxes), h('td', `${fmtTime(d.first)}–${fmtTime(d.last)}`),
         h('td', d.peak ? `${hhmm(d.peak.at)} (${d.peak.cars})` : '–'), h('td', fmtDur(d.avgWait)), h('td', d.source)))))),
     h('div.tiles', years.map((y) => {
       const s = seasons?.[y.year];
       const got = y.days.reduce((a, d) => a + d.boxes, 0);
       return h('div.tile', h('div.tlabel', y.year), h('div.tvalue', got), h('div.tsub', s?.boxesDue ? `of ${s.boxesDue} boxes due · ${plural(s.customers, 'customer')}` : 'boxes collected'));
     })),
+    dayTypeProfiles(all, lo, hi),
     h('p.small', `Cars checked in per ${SLOT} minutes, by time of day. Same scale on every chart so days and years compare directly.`),
     dayNums.map((n) => h('div.daygroup', h('h3', `Day ${n}`),
       years.filter((y) => y.days[n - 1]).map((y) => { const d = y.days[n - 1];
@@ -133,19 +135,42 @@ export function yearsView({ orders, seasons }) {
           timeChart(d.slots, lo, hi, ymax)); }))));
 }
 
-function timeChart(slots, lo, hi, ymax) {
+// Weekday vs weekend: share of each day's cars per slot, averaged over all such days (so busy and quiet days weigh
+// the same). Answers "do weekday pickups bunch after work, weekend ones spread out?".
+function dayTypeProfiles(all, lo, hi) {
+  const groups = [['Weekday pickups', all.filter((d) => !d.weekend)], ['Weekend pickups', all.filter((d) => d.weekend)]].filter(([, ds]) => ds.length);
+  if (!groups.length) return null;
+  const prof = groups.map(([label, ds]) => {
+    const m = new Map();
+    for (const d of ds) for (const [k, v] of d.slots) m.set(k, (m.get(k) || 0) + (v / d.cars) * 100 / ds.length);
+    const half = (() => { // time by which half the cars had arrived (average day)
+      let acc = 0; for (let t = lo; t < hi; t += SLOT) { acc += m.get(t) || 0; if (acc >= 50) return t + SLOT; } return null;
+    })();
+    const peak = [...m].sort((a, b) => b[1] - a[1])[0];
+    return { label, n: ds.length, m, half, peak };
+  });
+  const ymax = Math.max(1, ...prof.flatMap((p) => [...p.m.values()]));
+  return h('div.daygroup', h('h3', 'Weekday vs weekend'),
+    h('p.small', 'Share of the day\'s cars per 15 minutes (%), averaged over every pickup day of that type. Same scale on both.'),
+    prof.map((p) => h('div.daychart',
+      h('div.dclabel', h('b', p.label), h('span.small', ` · ${plural(p.n, 'day')} · busiest ${p.peak ? hhmm(p.peak[0]) : '–'} · half the cars in by ${p.half != null ? hhmm(p.half) : '–'}`)),
+      timeChart(new Map([...p.m].map(([k, v]) => [k, Math.round(v * 10) / 10])), lo, hi, Math.ceil(ymax), '%'))),
+    groups.length < 2 ? h('p.small', 'Only one kind of day so far — the comparison appears once there is both a weekday and a weekend pickup.') : null);
+}
+
+function timeChart(slots, lo, hi, ymax, unit = '') {
   const n = (hi - lo) / SLOT, W = Math.max(480, n * 26), H = 110, pad = { l: 26, b: 20, t: 6 };
   const ns = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart small', preserveAspectRatio: 'xMinYMid meet', role: 'img', 'aria-label': 'Cars per time slot' });
   const bw = (W - pad.l) / n, y = (v) => H - pad.b - (v / ymax) * (H - pad.b - pad.t);
-  for (const v of [0, ymax]) { svg.append(el('line', { x1: pad.l, x2: W, y1: y(v), y2: y(v), class: 'grid' })); svg.append(el('text', { x: pad.l - 5, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v)); }
+  for (const v of [0, ymax]) { svg.append(el('line', { x1: pad.l, x2: W, y1: y(v), y2: y(v), class: 'grid' })); svg.append(el('text', { x: pad.l - 5, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v + unit)); }
   for (let m = lo, i = 0; m < hi; m += SLOT, i++) {
     const v = slots.get(m) || 0, w = Math.max(3, bw - 2), x = pad.l + i * bw + 1, top = y(v);
     const g = el('g', { class: 'barg' });
     g.append(el('rect', { x, y: pad.t, width: w, height: H - pad.b - pad.t, class: 'hit' }));
     if (v) g.append(el('path', { d: `M${x},${H - pad.b} V${Math.min(top + 3, H - pad.b)} a3,3 0 0 1 3,-3 h${Math.max(0, w - 6)} a3,3 0 0 1 3,3 V${H - pad.b} Z`, class: 'bar' }));
-    g.append(el('title', {}, `${hhmm(m)}: ${v} car${v === 1 ? '' : 's'}`));
+    g.append(el('title', {}, unit ? `${hhmm(m)}: ${v}% of the day's cars` : `${hhmm(m)}: ${v} car${v === 1 ? '' : 's'}`));
     svg.append(g);
     if (m % 60 === 0) svg.append(el('text', { x, y: H - 5, class: 'axis' }, hhmm(m)));
   }

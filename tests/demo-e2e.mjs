@@ -105,6 +105,7 @@ await admin.screenshot({ path: `${out}/11-admin-whatsapp.png`, fullPage: true })
 await admin.getByRole('button', { name: 'Years', exact: true }).click();
 await admin.waitForTimeout(500);
 check((await admin.locator('.years').textContent()).includes('Day 2'), 'Years tab shows Day 1/Day 2 history');
+check((await admin.locator('.years').textContent()).includes('Weekday vs weekend'), 'Years tab compares weekday vs weekend');
 await admin.screenshot({ path: `${out}/12-admin-years.png`, fullPage: true });
 await admin.getByRole('button', { name: 'Settings', exact: true }).click();
 admin.once('dialog', (d) => d.accept('DELETE'));

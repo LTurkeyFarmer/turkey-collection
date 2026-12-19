@@ -21,7 +21,9 @@ uploaded in Admin → WhatsApp import gives the same dashboard; "Save as history
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
 orders; "Finish testing" deletes `test == true` orders and turns it off. Turn on again each year to rehearse.
 **Years**: every order carries `season` (year). Pickup days = distinct check-in dates within a year, in order (Day 1,
-Day 2…), because the dates move each year. `seasons/{year}` keeps boxes due / customers from that year's upload.
+Day 2…), because the dates move each year; each day is labelled with its weekday and Weekday/Weekend, and a
+"Weekday vs weekend" profile (share of the day's cars per 15 min, averaged per day type) tests the owner's idea that
+weekday pickups bunch after work while weekend ones spread out. `seasons/{year}` keeps boxes due / customers.
 
 ## Stack (copied from Farm Jobs, `LTurkeyFarmer/todolist`)
 - Static site, vanilla JS modules bundled with esbuild (`build.mjs`, code-split) → `dist/` → **GitHub Pages**:
@@ -44,7 +46,7 @@ Day 2…), because the dates move each year. `seasons/{year}` keeps boxes due / 
   download blocked) — runs in GitHub Actions on every push (9 rule tests passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
   (2 tabs: phone + iPad + admin, sample xlsx upload, sample WhatsApp zip) and saves screenshots. In Claude's
-  workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 18 checks pass (19 Dec 2026),
+  workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 19 checks pass (19 Dec 2026),
   incl. test mode finish and Years. Demo seeds two made-up past years of history.
 - Deploy: push to `main` → Action runs unit + rule tests, builds, publishes Pages. Version hash + `version.json`
   self-reload (5 min / on open).
