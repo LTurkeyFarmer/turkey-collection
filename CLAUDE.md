@@ -1,7 +1,7 @@
 # CLAUDE.md — Turkey Collection (LTurkeyFarmer/turkey-collection)
 
-Handover for the next session; a new session should need nothing else. Detail: `docs/HANDOVER.md` (records,
-data model, spec), `docs/SETUP.md` (owner's one-off Firebase/GitHub setup), `docs/BUTCHERY-PLAN.md` (2027 idea).
+Handover for the next session; a new session should need nothing else. Full handoff: `docs/CODE-HANDOFF.md`.
+Detail: `docs/HANDOVER.md` (records, data model, spec), `docs/SETUP.md` (owner's one-off Firebase/GitHub setup), `docs/BUTCHERY-PLAN.md` (2027 idea).
 
 ## What it is
 Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mostly 1 per customer). Replaces the
@@ -43,10 +43,10 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 7 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
-  download blocked) — runs in GitHub Actions on every push (9 rule tests passed in CI, 19 Dec 2026).
+  download blocked) — runs in GitHub Actions on every push (14 rule tests passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
   (2 tabs: phone + iPad + admin, sample xlsx upload, sample WhatsApp zip) and saves screenshots. In Claude's
-  workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 19 checks pass (19 Dec 2026),
+  workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 18 checks pass (19 Dec 2026),
   incl. test mode finish and Years. Demo seeds two made-up past years of history.
 - Deploy: push to `main` → Action runs unit + rule tests, builds, publishes Pages. Version hash + `version.json`
   self-reload (5 min / on open).
@@ -68,8 +68,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Separate Firebase project from Farm Jobs (rules file is per project).
 - Customers stored as `customers/meta` + `customers/c0..cN` chunks of 250 (few reads; 1 MB doc limit), not one doc
   per customer. Orders are one doc per car; stats computed in the browser.
-- Pickup listens to `status == 'queued'` only (small, no composite index); admin/check-in listen to all orders
-  (~600 docs, well inside 50k reads/day).
+- Pickup listens to `status == 'queued'` only (small, no composite index); admin/check-in listen to this year's
+  orders (`season == year`, ~600 docs, well inside 50k reads/day).
 - Box numbers are matched as text (`boxKey`): numbers are boxes, words in a box column are extras ("Beef").
   "Spare" rows = spare boxes, counted separately (owner: box numbers unique; spares shown separately).
 - Pickup shows customer name on every card (owner: name matters for Beef etc.); extras in purple.
@@ -86,7 +86,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Open items
 - `firestore.rules` changed again 19 Dec (handover, test mode, seasons, WhatsApp history) — owner must publish the
   latest `firestore.rules` in the console (Firestore → Rules) before using the app.
-- GitHub Pages is on and the site is live with the full config (deploy verified 19 Dec, version b65cba23b5).
+- GitHub Pages is on and the site is live with the full config (every deploy since 19 Dec green).
   Next: owner signs in with the farm account → "I'm the owner" → uploads the customer list → real-device test.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
