@@ -7,9 +7,11 @@ Detail: `docs/HANDOVER.md` (records, data model, spec), `docs/SETUP.md` (owner's
 Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mostly 1 per customer). Replaces the
 WhatsApp group between the gate and the pickup team:
 **Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…; no placeholder text, owner's choice) → Enter →
-surname (first name / address / box no. for duplicates) → Enter picks a single match → boxes + extras (Beef, Lamb…)
+surname or first name (names only; address is a backup search used only when no name matches; box numbers not
+searched; address shown under results only when several share a name or it was found by address) → Enter picks a single match → boxes + extras (Beef, Lamb…)
 come from the sheet already ticked (several boxes + extras per customer: one item per
 "Box Number" column, or several in one cell split on `,` `&` `/`) → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+"Recent check-ins" lists only cars still waiting (and cancelled ones, to put back) — loaded cars drop off.
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
 (scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards
 down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it

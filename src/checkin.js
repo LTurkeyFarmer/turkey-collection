@@ -13,7 +13,7 @@ export function checkinView(ctx) {
     oninput: () => { st.reg = regIn.value.toUpperCase().trim(); regIn.value = regIn.value.toUpperCase(); renderSend(); },
     onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); (sel ? $send() : qIn).focus(); } } });
   // Enter with exactly one match picks it; then Enter again sends.
-  const qIn = h('input', { type: 'search', placeholder: 'Surname (or first name, address, box no.)', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go',
+  const qIn = h('input', { type: 'search', placeholder: 'Surname or first name', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go',
     oninput: () => { st.q = qIn.value; renderResults(); },
     onkeydown: (e) => { if (e.key === 'Enter') { const f = searchCustomers(customers, st.q); if (f.length === 1) { e.preventDefault(); pick(f[0]); } } } });
   const $send = () => sendBox.querySelector('button.send') || regIn;
@@ -47,10 +47,13 @@ export function checkinView(ctx) {
     if (!customers.length) { results.append(h('p.warn', 'No customer list yet — an admin needs to upload it.')); return; }
     const found = searchCustomers(customers, st.q);
     if (st.q && !found.length) results.append(h('p.hint', 'No match. Try fewer letters, or use "Not on the list?".'));
+    // Address shows as a check when several results share a name, or when found by the address backup.
+    const nameKey = (c) => `${c.first} ${c.surname}`.toLowerCase();
+    const count = new Map(); for (const c of found) count.set(nameKey(c), (count.get(nameKey(c)) || 0) + 1);
     for (const c of found) {
       results.append(h('button.result', { onclick: () => pick(c) },
         h('div.rname', h('b', c.surname), ' ', c.first, statusBadge(c)),
-        c.address && h('div.small', c.address),
+        (c.byAddress || count.get(nameKey(c)) > 1) && c.address && h('div.small', c.address),
         h('div.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((e) => h('span.chip.extra', e)))));
     }
   }
@@ -137,7 +140,8 @@ export function checkinView(ctx) {
   }
 
   function renderRecent() {
-    const last = orders.slice(-12).reverse();
+    // Loaded cars have gone: show only those still waiting (or cancelled, so they can be put back).
+    const last = orders.filter((o) => o.status !== 'done').slice(-12).reverse();
     recent.replaceChildren(...(last.length ? last.map((o) => h('div.card.mini' + (o.status === 'cancelled' ? '.cancelled' : ''),
       h('div.row.space',
         h('b.regtag', o.reg), h('span', o.customerName),
@@ -146,7 +150,7 @@ export function checkinView(ctx) {
       h('div.chips', (o.boxes || []).map((b) => h('span.chip.box', b)), (o.spareBoxes || []).map((b) => h('span.chip.box', b + ' spare')), (o.extras || []).map((e) => h('span.chip.extra', e))),
       o.status === 'queued' && h('button.link', { onclick: () => confirm(`Cancel ${o.reg} (${o.customerName})? It disappears from the pickup screen.`) && cancelOrder(o.id, ctx.user) }, 'Cancel — sent by mistake'),
       o.status === 'cancelled' && h('button.link', { onclick: () => restoreOrder(o.id) }, 'Put back in the queue')))
-      : [h('p.hint', 'Nothing sent yet.')]));
+      : [h('p.hint', 'Nothing waiting at pickup')]));
   }
 
   mount(h('div.app.checkin', topbar(ctx, 'Check-in'),
