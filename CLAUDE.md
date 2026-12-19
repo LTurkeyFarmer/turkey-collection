@@ -69,8 +69,8 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 - Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
 
 ## Open items
-- Owner: SETUP step 8 (Pages) if not done. First deploy failed only
-  because GitHub Pages was not yet switched on (SETUP step 8) — re-run the Action after switching it on.
+- GitHub Pages is on and the site is live with the full config (deploy verified 19 Dec, version b65cba23b5).
+  Next: owner signs in with the farm account → "I'm the owner" → uploads the customer list → real-device test.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
 - Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,
