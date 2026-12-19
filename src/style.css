@@ -278,3 +278,5 @@ body.test-mode .chat-panel, body.test-mode .chat-tab { margin-top:.85em; }
 .overlay .assign { max-height:86vh; overflow-y:auto; }
 .ihead .ilink { padding:0; min-height:0; color:var(--text2); font-size:1em; }
 .ihead .ilink:hover { color:var(--ink); }
+/* Phones: chat tab lower down (owner, 19 Dec) — clear of the vehicle box, above the sticky Send bar. */
+@media (max-width: 600px) { .chat-tab { top:68%; } }

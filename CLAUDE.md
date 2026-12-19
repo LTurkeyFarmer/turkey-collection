@@ -36,7 +36,7 @@ sees "Needs paying — send to the shop" + a confirm on Send. Stats count spare 
 of the customer list wipes reservations), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
-**Team chat** (`src/chat.js`): tab on the left edge of every screen; tap → type → Send → it closes; flashes with a
+**Team chat** (`src/chat.js`): tab on the left edge of every screen (mid-height; 68% down on phones); tap → type → Send → it closes; flashes with a
 count on other devices (unseen = newer than this device's `turkey-chat-seen`). Today's messages only, `chat/{id}`
 {text ≤300, uid, name, at}; staff post as themselves, admins delete. For "who wants a cuppa", never for cars.
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
