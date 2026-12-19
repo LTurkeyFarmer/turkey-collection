@@ -1,5 +1,5 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
-import { h, mount, toast, fmtTime, fmtDur, asDate, download, plural } from './ui.js';
+import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural } from './ui.js';
 import {
   demo, resetDemo, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
   completeOrder, undoComplete, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
@@ -59,7 +59,7 @@ export function adminView(ctx) {
         h('tbody', list.map((o) => {
           const a = asDate(o.checkinAt), d = asDate(o.doneAt);
           return h('tr' + (o.status === 'cancelled' ? '.cancelled' : ''),
-            h('td', fmtTime(a, true)), h('td', h('b', o.reg)), h('td', o.customerName, o.note ? h('div.small', '📝 ' + o.note) : null),
+            h('td', fmtTime(a, true)), h('td', h('b', o.reg)), h('td', o.customerName, o.note ? h('div.small.noteline', icon('note'), o.note) : null),
             h('td', [...(o.boxes || []), ...(o.spareBoxes || []).map((b) => b + ' (spare)'), ...(o.extras || [])].join(', ')),
             h('td', o.status === 'done' ? `Loaded ${fmtTime(d)}` : o.status === 'queued' ? 'Waiting' : 'Cancelled'),
             h('td', d ? fmtDur((d - a) / 1000) : o.status === 'queued' ? fmtDur((Date.now() - a) / 1000) : ''),

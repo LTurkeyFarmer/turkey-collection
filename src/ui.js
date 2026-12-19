@@ -15,6 +15,27 @@ export function h(tag, props, ...kids) {
   for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k));
   return el;
 }
+// Line icons (lucide shapes, 24-unit grid, 1.5 stroke, colour from the text). Built with createElementNS, no innerHTML.
+const ICONS = {
+  bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
+  key: ['M21 2l-9.6 9.6', 'M15.5 7.5l3 3L22 7l-3-3', { circle: [7.5, 15.5, 5.5] }],
+  box: ['M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z', 'M12 22V12', 'M3.3 7l7.7 4.73a2 2 0 0 0 2 0L20.7 7', 'M7.5 4.27l9 5.15'],
+  note: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
+  check: ['M20 6L9 17l-5-5'],
+  x: ['M18 6L6 18', 'M6 6l12 12'],
+};
+export function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' })) svg.setAttribute(k, v);
+  for (const part of ICONS[name] || []) {
+    const el = document.createElementNS(NS, typeof part === 'string' ? 'path' : 'circle');
+    if (typeof part === 'string') el.setAttribute('d', part);
+    else { const [cx, cy, r] = part.circle; el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r); }
+    svg.append(el);
+  }
+  return svg;
+}
 export const $ = (s, r = document) => r.querySelector(s);
 export function mount(el) { $('#app').replaceChildren(el); }
 export function toast(msg, ms = 2600) {

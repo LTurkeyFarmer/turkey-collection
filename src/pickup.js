@@ -1,7 +1,7 @@
 // Pickup screen (iPad, landscape): front car big at the top, next two below, the full queue down the right.
 // Border colour = how long the car has waited: blue idle (no cars), green < greenMins, amber < amberMins, red after.
 // Pings when a new car is sent. "Loaded ✓" logs it and the queue moves up. Undo for mistakes.
-import { h, mount, toast, fmtTime, fmtDur, asDate } from './ui.js';
+import { h, icon, mount, toast, fmtTime, fmtDur, asDate } from './ui.js';
 import { watchQueue, watchSettings, completeOrder, undoComplete } from './data.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 import { topbar } from './chrome.js';
@@ -27,17 +27,17 @@ export function pickupView(ctx) {
           (o.spareBoxes || []).map((b) => h('span.pbox.spare', b, h('small', 'spare'))),
           extras.map((e) => h('span.pextra', e))),
         i < 3 && h('div.pname', extras.length ? h('b', o.customerName || '') : o.customerName || '', o.address && i === 0 ? h('span.small', ' · ' + o.address) : null),
-        i < 2 && o.note && h('div.pnote', '📝 ', o.note)),
+        i < 2 && o.note && h('div.pnote', icon('note'), o.note)),
       // Right column: timer + Loaded button, always visible however small the card.
       h('div.pside', h('span.elapsed', ''), i < 2 && h('span.small', 'In ' + fmtTime(o.checkinAt)),
-        h('button.loaded', { onclick: (e) => done(o, e.currentTarget) }, i < 2 ? 'Loaded ✓' : '✓')));
+        h('button.loaded', { 'aria-label': 'Loaded', onclick: (e) => done(o, e.currentTarget) }, i < 2 ? ['Loaded', icon('check')] : icon('check'))));
   }
 
   function render() {
     countEl.textContent = queue.length ? `${queue.length} waiting` : 'No cars waiting';
     main.replaceChildren(...(queue.length
       ? [...queue.slice(0, SHOW).map((o, i) => card(o, i)), queue.length > SHOW ? h('div.more-cars', `+${queue.length - SHOW} more`) : null].filter(Boolean)
-      : [h('div.idle', h('div.big-emoji', '🦃'), h('p', 'No cars waiting'), h('p.small', 'New cars appear here with a ping.'))]));
+      : [h('div.empty', h('div.big-icon', icon('box')), h('p', 'No cars waiting'), h('p.small', 'New cars appear here with a ping'))]));
     side.replaceChildren(...[h('h2', 'Queue'),
       ...(queue.length ? queue.map((o, i) => h('div.qrow' + (i < SHOW ? '.top' : ''), { dataset: { id: o.id } },
         h('span.qpos', i + 1), h('b.qreg', o.reg),
@@ -98,7 +98,7 @@ export function pickupView(ctx) {
   const onVis = () => { if (!document.hidden && audio) keepAwake(); };
   document.addEventListener('visibilitychange', onVis);
   const startOverlay = h('div.overlay', h('div.center',
-    h('div.big-emoji', '🔔'), h('h1', 'Pickup screen'),
+    h('div.big-icon', icon('bell')), h('h1', 'Pickup screen'),
     h('p', 'Tap Start so this iPad can ping for new cars and stay awake.'),
     h('button.big', { onclick: () => {
       try { audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); ping(); } catch {}

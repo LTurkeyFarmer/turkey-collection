@@ -39,6 +39,11 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Security is all in `firestore.rules` (pickup may only mark done/undo; check-in may only create/cancel orders;
   customer data readable by staff only).
 - Branding: Lydiard Turkeys slate blue `#4A6580` (logo/icons copied from Farm Jobs). Status colours only for waits.
+- **Look** (19 Dec 2026, polished with unslop by Damir Sokolovsky, CC BY 4.0, credit kept in `style.css`): slate
+  is the one accent; neutral ramp + hairlines, no heavy shadows; radii 6/10/14/18 (`--r-*` vars); sentence-case
+  labels; line icons via `icon()` in `ui.js` (inline SVG built with createElementNS, no emoji); box numbers are kraft
+  box-label tags with a punched hole (`.chip.box`, `.pbox`) everywhere. Pickup keeps weights 700–800 on regs/boxes
+  on purpose (read from metres away). Test-mode hazard stripes kept on purpose.
 
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 7 tests).
@@ -54,7 +59,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   Firestore → Rules → Publish. Say so explicitly whenever rules change.
 
 ## Current state (19 Dec 2026)
-- Code complete for v1; demo mode works. Collection day is around **Tue 22 Dec 2026**.
+- Code complete for v1; demo mode works. Restyle (Look, above) merged to main 19 Dec at the owner's request, before the
+  real-device test — check the iPad/phone screens on the real devices. Collection day is around **Tue 22 Dec 2026**.
 - Firebase project created and web config filled in `src/config.js` (19 Dec, from the owner's screenshot — if
   sign-in says "API key not valid", re-check the apiKey characters against the console).
   `GOOGLE_CLIENT_ID` set (19 Dec; client 481172829238-…, origin https://lturkeyfarmer.github.io added by owner).
@@ -101,4 +107,6 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - `src/config.js` values are public identifiers — fine to commit. Never commit secrets or email addresses here or in
   the registry.
 - `h()` in `src/ui.js` sets text only (never innerHTML) — keep it that way: customer data is untrusted.
+- `.pickup.idle` is the whole pickup screen's no-cars state (blue border; the e2e test checks it). The empty-queue
+  message box is `.empty` — never style `.idle` on its own or it hits the whole screen.
 - Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.

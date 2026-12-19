@@ -96,7 +96,7 @@ export function checkinView(ctx) {
       h('div.chips',
         sel?.boxes.map((b) => h('span', toggle(st.boxes, b), bs.get(b) === 'done' ? h('span.small', ' already collected') : bs.get(b) === 'queued' ? h('span.small', ' already at pickup') : null)),
         sel?.extras.map((e) => toggle(st.extras, e)),
-        st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, '✕ ', a.extra || a.box, a.spare ? ' (spare)' : ''))),
+        st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, icon('x'), a.extra || a.box, a.spare ? ' (spare)' : ''))),
       h('details.more', { open: st.added.length > 0 || showNote },
         h('summary', 'Add a spare / extra box, or a note'),
         h('div.row', addIn, h('button.sm.ghost', { onclick: () => addBox(addIn.value) }, 'Add')),
