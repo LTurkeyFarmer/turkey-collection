@@ -21,18 +21,33 @@ project ID from step 1 (or send Claude the ID and ask for the exact links).
    **Web icon `</>`** (NOT Android/iOS — those ask for SHA fingerprints, which this doesn't need) → nickname
    `Turkey Collection web` → leave "Firebase Hosting" **unticked** → Register app. Send Claude the `apiKey`,
    `appId`, `messagingSenderId` and project ID shown (public identifiers, not passwords).
-7. **Google button for iPhones/iPads**: https://console.cloud.google.com/apis/credentials?project=PROJECT-ID →
+**Done 19 Dec 2026:** project created — ID `turkey-collection-5f783`, number `481172829238` — and the web-app
+values from step 6 are already in `src/config.js`.
+
+7. **Google button for iPhones/iPads**:
+   https://console.cloud.google.com/apis/credentials?project=turkey-collection-5f783 →
    OAuth 2.0 Client IDs → **Web client (auto created by Google Service)** → Authorised JavaScript origins →
-   Add URI → `https://lturkeyfarmer.github.io` → Save. Send Claude the **Client ID** (ends in
-   `.apps.googleusercontent.com`; public, not a secret). Never send the client *secret*.
+   **Add URI** → `https://lturkeyfarmer.github.io` → **Save**. Send Claude the **Client ID** (starts with
+   `481172829238-` and ends in `.apps.googleusercontent.com`; public, not a secret). Never send the client *secret*.
+   If that client isn't listed yet, do step 2 (turn on Google sign-in) first — enabling it creates the client.
 8. **Turn on the website**: https://github.com/LTurkeyFarmer/turkey-collection/settings/pages →
-   Source: **GitHub Actions**.
+   Source: **GitHub Actions**. Then re-run the last deploy:
+   https://github.com/LTurkeyFarmer/turkey-collection/actions → latest run → **Re-run all jobs**
+   (the first deploy failed only because Pages wasn't on yet).
 
-Once Claude has put the values in `src/config.js` and the deploy has run (~2 min):
+Once Claude has put the Client ID in `src/config.js` and the deploy has run (~2 min):
 
-9. Open https://lturkeyfarmer.github.io/turkey-collection/ , sign in, and press **"I'm the owner"** straight away
-   (the first person to press it becomes the owner).
+9. Open https://lturkeyfarmer.github.io/turkey-collection/ , sign in with the **farm's Google account**, and press
+   **"I'm the owner"** straight away (the first person to press it becomes the owner, and it can't be changed
+   from the app).
 10. Admin → **Customers** → upload the customer spreadsheet → check the problems list → **Save this list**.
+11. Check the data landed: https://console.firebase.google.com/project/turkey-collection-5f783/firestore/data
+    should show `settings`, `customers` (and later `staff`, `orders`).
+
+If sign-in says **"API key not valid"**: compare `apiKey` in `src/config.js` with
+https://console.firebase.google.com/project/turkey-collection-5f783/settings/general (typed from a screenshot;
+the characters checked were the `0` 7th from the end, and `I`, `O` 3rd and 2nd from the end).
+If it says **"unauthorized domain"**: redo step 3.
 
 ## Adding staff
 1. Send staff the link. They sign in with Google and see "An admin needs to let you in".
