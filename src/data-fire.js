@@ -89,6 +89,18 @@ export const sendChat = (text, user) => addDoc(collection(db, 'chat'), {
   text: String(text).slice(0, 300), uid: user.uid, name: (user.displayName || 'Someone').slice(0, 100), at: serverTimestamp(),
 });
 
+/** "Customer not on the list" alerts from check-in to admin. */
+const byAt = (a, b) => (asDate(a.at)?.getTime() || 0) - (asDate(b.at)?.getTime() || 0);
+export const raiseAlert = (a, user) => addDoc(collection(db, 'alerts'), {
+  kind: 'notOnList', name: String(a.name).slice(0, 100), reg: String(a.reg || '').slice(0, 12), by: user.uid,
+  byName: (user.displayName || '').slice(0, 100), at: serverTimestamp(), status: 'open',
+});
+export const watchOpenAlerts = (cb, err) => onSnapshot(query(collection(db, 'alerts'), where('status', '==', 'open')), (s) => cb(docsOf(s).sort(byAt)), err);
+export const watchMyAlerts = (uid, cb, err) => onSnapshot(query(collection(db, 'alerts'), where('by', '==', uid)), (s) => cb(docsOf(s).sort(byAt)), err);
+export const resolveAlert = (id, user) => updateDoc(doc(db, 'alerts', id), {
+  status: 'done', doneBy: user.uid, doneName: (user.displayName || '').slice(0, 100), doneAt: serverTimestamp(),
+});
+
 /** Orders: one per car. status 'queued' (sent to pickup) -> 'done' (loaded) | 'cancelled'. */
 // This year's orders only (history is loaded on demand by loadHistory).
 export const watchOrders = (cb, err) => onSnapshot(query(collection(db, 'orders'), where('season', '==', season())), (s) => cb(sortOrders(docsOf(s))), err);

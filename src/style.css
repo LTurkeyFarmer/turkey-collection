@@ -280,3 +280,14 @@ body.test-mode .chat-panel, body.test-mode .chat-tab { margin-top:.85em; }
 .ihead .ilink:hover { color:var(--ink); }
 /* Phones: chat tab lower down (owner, 19 Dec) — clear of the vehicle box, above the sticky Send bar. */
 @media (max-width: 600px) { .chat-tab { top:68%; } }
+/* Admin alert banner (customer not on the list): big, red, across the top until "Dealt with". */
+.alertbar { position:fixed; top:0; left:0; right:0; z-index:60; background:var(--red); color:#fff; box-shadow:0 4px 16px rgba(0,0,0,.25); animation:alertin .25s var(--ease); }
+.alertbar[hidden] { display:none; }
+@keyframes alertin { from { transform:translateY(-100%); } to { transform:none; } }
+.alertrow { display:flex; align-items:center; gap:1em; padding:.7em 1em; border-bottom:1px solid rgba(255,255,255,.25); max-width:1100px; margin:0 auto; }
+.alerttext { flex:1; font-size:1.1em; } .alerttext .small { color:rgba(255,255,255,.85); margin-top:.15em; }
+.alertname { font-weight:700; font-size:1.15em; }
+.alertbar .regtag { background:#fff; color:var(--red); }
+button.alertdone { background:#fff; color:var(--red); flex:none; font-weight:700; }
+body.has-alerts { padding-top:var(--alertbar-h, 0px); }
+button.send.alertbtn { background:var(--red); }

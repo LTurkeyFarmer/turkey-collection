@@ -1,6 +1,6 @@
-// Check-in page (phone or tablet at the gate): vehicle marker -> find customer -> tick boxes -> Send to pickup.
-import { h, icon, mount, toast, fmtTime } from './ui.js';
-import { watchCustomers, watchOrders, watchSettings, createOrder, cancelOrder, restoreOrder } from './data.js';
+// Check-in page (phone or tablet): vehicle marker -> find customer -> tick boxes -> Send to pickup.
+import { h, icon, mount, toast, fmtTime, asDate } from './ui.js';
+import { watchCustomers, watchOrders, watchSettings, createOrder, cancelOrder, restoreOrder, raiseAlert, watchMyAlerts } from './data.js';
 import { searchCustomers, fullName, boxKey, isNumberBox, niceExtra, withReservedSpares } from './parse.js';
 import { topbar } from './chrome.js';
 
@@ -15,7 +15,7 @@ export function checkinView(ctx) {
   // Enter with exactly one match picks it; then Enter again sends.
   const qIn = h('input', { type: 'search', placeholder: 'Surname or first name', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go',
     oninput: () => { st.q = qIn.value; renderResults(); },
-    onkeydown: (e) => { if (e.key === 'Enter') { const f = searchCustomers(customers, st.q); if (f.length === 1) { e.preventDefault(); pick(f[0]); } } } });
+    onkeydown: (e) => { if (e.key === 'Enter') { const f = findable(st.q); if (f.length === 1) { e.preventDefault(); pick(f[0]); } } } });
   // No keyboard suggestions / autocorrect on typed lookups: a silently "corrected" reg or surname goes unnoticed.
   // Set as attributes: Safari's autocorrect *property* is a boolean, so el.autocorrect = 'off' would turn it ON.
   const noAssist = (el) => { el.setAttribute('autocorrect', 'off'); el.setAttribute('autocomplete', 'off'); el.setAttribute('spellcheck', 'false'); return el; };
@@ -34,6 +34,9 @@ export function checkinView(ctx) {
     return m;
   };
   const custOrders = (c) => orders.filter((o) => o.customerId === c.id && o.status !== 'cancelled');
+  // Search hides customers whose whole order has already been through check-in (collected or at pickup): the space
+  // is for people still to come (owner, 19 Dec). A returning customer isn't found → "Not on the list?" alerts admin.
+  const findable = (q) => { const bs = boxState(); return searchCustomers(customers, q).filter((c) => !(custOrders(c).length && c.boxes.every((b) => bs.has(b)))); };
   const statusBadge = (c) => {
     const os = custOrders(c);
     if (!os.length) return null;
@@ -49,7 +52,7 @@ export function checkinView(ctx) {
     results.replaceChildren();
     if (sel || manual) return;
     if (!customers.length) { results.append(h('p.warn', 'No customer list yet — an admin needs to upload it.')); return; }
-    const found = searchCustomers(customers, st.q);
+    const found = findable(st.q);
     if (st.q && !found.length) results.append(h('p.hint', 'No match. Try fewer letters, or use "Not on the list?".'));
     // Address shows as a check when several results share a name, or when found by the address backup.
     const nameKey = (c) => `${c.first} ${c.surname}`.toLowerCase();
@@ -81,7 +84,7 @@ export function checkinView(ctx) {
     if (!raw) return;
     if (!isNumberBox(raw)) { st.added.push({ extra: niceExtra(raw) }); renderPicked(); return; }
     const k = boxKey(raw);
-    // Spares are assigned by admin only (owner, 19 Dec): the gate can't add one to an order.
+    // Spares are assigned by admin only (owner, 19 Dec): check-in can't add one to an order.
     if (spares.some((s) => s.box === k)) { alert(`Box ${k} is a spare turkey. Only admin can assign spares — ask them to assign it to this customer.`); return; }
     {
       const owner = customers.find((c) => c.boxes.includes(k));
@@ -92,7 +95,7 @@ export function checkinView(ctx) {
     renderPicked();
   }
 
-  // Order check for the gate: what the sheet says this customer ordered (weights are per spreadsheet row, so per
+  // Order check for check-in: what the sheet says this customer ordered (weights are per spreadsheet row, so per
   // customer, not per box) plus the boss's notes from the sheet's Notes column.
   const kg = (v) => `${Math.round(v * 10) / 10} kg`;
   function orderCheck(c, bs) {
@@ -126,8 +129,9 @@ export function checkinView(ctx) {
     picked.append(h('section.card.selected',
       h('div.row.space', h('h2', '2. Customer'), h('button.link', { onclick: () => { sel = null; manual = false; renderPicked(); renderResults(); qIn.focus(); } }, 'Change')),
       sel ? [h('div.selname', fullName(sel), statusBadge(sel)), sel.address && h('div.small', sel.address), orderCheck(sel, bs)]
-        : h('input', { placeholder: 'Customer name', value: st.manualName, oninput: (e) => { st.manualName = e.target.value; renderSend(); } }),
-      // Everything on the order goes (the gate doesn't remove items, owner 19 Dec). Added boxes/extras can be taken off.
+        : [h('p', 'Not on the list? Check-in can\'t fix this — alert admin, and ask the customer to wait.'),
+          h('input', { placeholder: 'Customer name', value: st.manualName, maxLength: 100, oninput: (e) => { st.manualName = e.target.value; renderSend(); } })],
+      // Everything on the order goes (check-in doesn't remove items, owner 19 Dec). Added boxes/extras can be taken off.
       st.added.length > 0 && h('div.chips', h('span.small', 'Added:'),
         st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, icon('x'), a.extra || a.box, a.spare ? ' (spare)' : ''))),
       h('details.more', { open: st.added.length > 0 || showNote },
@@ -147,9 +151,15 @@ export function checkinView(ctx) {
   function renderSend() {
     sendBox.replaceChildren();
     if (!sel && !manual) return;
+    if (manual) { // not on the list: only admin can sort it out
+      const okA = st.manualName.trim() && st.reg;
+      sendBox.append(...[!st.reg && h('p.warn', 'Enter the vehicle marker (1) first.'),
+        h('button.send.alertbtn', { disabled: !okA || sending, onclick: alertAdmin }, 'Alert admin — not on the list')].filter(Boolean));
+      return;
+    }
     const it = itemsNow();
     const n = it.boxes.length + it.spareBoxes.length + it.extras.length;
-    const ok = st.reg && n && (sel || st.manualName.trim());
+    const ok = st.reg && n && sel;
     const summary = [it.boxes.join(', '), it.spareBoxes.map((b) => b + ' (spare)').join(', '), it.extras.join(', ')].filter(Boolean).join(' · ');
     sendBox.append(...[
       !st.reg && h('p.warn', 'Enter the vehicle marker (1) first.'),
@@ -165,6 +175,7 @@ export function checkinView(ctx) {
 
   async function send() {
     const it = itemsNow();
+    if (!sel) return; // not-on-the-list goes to admin (alertAdmin), never straight to pickup
     if (sel && custOrders(sel).length && !confirm(`${fullName(sel)} has already been checked in. Send another car for them?`)) return;
     if (sel && needsPaying(sel) && !confirm(`${fullName(sel)} needs to pay at the shop first. Have they paid?`)) return;
     sending = true; renderSend();
@@ -173,6 +184,22 @@ export function checkinView(ctx) {
       toast(`Sent ${st.reg} to pickup`);
       resetForm();
     } catch (e) { toast('Not sent: ' + e.message, 5000); } finally { sending = false; renderSend(); }
+  }
+
+  async function alertAdmin() {
+    sending = true; renderSend();
+    try { await raiseAlert({ name: st.manualName.trim(), reg: st.reg }, ctx.user); toast('Admin alerted — ask the customer to wait'); resetForm(); }
+    catch (e) { toast('Not sent: ' + e.message, 5000); } finally { sending = false; renderSend(); }
+  }
+  // Alerts this person sent today, so check-in can see when admin has dealt with one.
+  let myAlerts = [];
+  const alertsBox = h('div.list');
+  function renderAlerts() {
+    const today = new Date().setHours(0, 0, 0, 0);
+    const list = myAlerts.filter((a) => (asDate(a.at)?.getTime() || Date.now()) >= today).slice(-5).reverse();
+    alertsBox.replaceChildren(...(list.length ? [h('h2', 'Sent to admin'), ...list.map((a) => h('div.card.mini',
+      h('div.row.space', h('b.regtag', a.reg || '–'), h('span', a.name), h('span.small', fmtTime(a.at)),
+        a.status === 'open' ? h('span.badge.queued', 'Waiting for admin') : h('span.badge.done', `Dealt with${a.doneName ? ' by ' + a.doneName.split(' ')[0] : ''}`))))] : []));
   }
 
   function renderRecent() {
@@ -191,13 +218,14 @@ export function checkinView(ctx) {
 
   mount(h('div.app.checkin', topbar(ctx, 'Check-in'),
     h('section.card', h('div.row.space.vhead', h('h2', '1. Vehicle'), h('button.sm.ghost.clear', { onclick: resetForm }, 'Clear')), regIn),
-    findCard, picked, sendBox,
+    findCard, picked, sendBox, alertsBox,
     h('h2', 'Recent check-ins'), recent));
 
   const offs = [
     watchCustomers((d) => { customers = withReservedSpares(d.customers, d.spares); spares = d.spares; renderResults(); }, (e) => toast(e.message)),
     watchOrders((o) => { orders = o; renderRecent(); if (!sel && !manual) renderResults(); }, (e) => toast(e.message)),
     watchSettings((x) => { testMode = !!x?.testMode; }),
+    watchMyAlerts(ctx.user.uid, (a) => { myAlerts = a; renderAlerts(); }, () => {}),
   ];
   regIn.focus();
   return () => offs.forEach((f) => f());

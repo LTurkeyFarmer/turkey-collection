@@ -23,6 +23,7 @@
 - `orders/{auto}`: `season` (year, int), `test` (bool), `source` ('whatsapp' for imported history, else absent), `reg`, `customerId`, `customerName`, `address`, `boxes[]`, `spareBoxes[]`, `extras[]`, `note`,
   `status` ('queued' → 'done' | 'cancelled'), `checkinAt`, `checkinBy`, `checkinName`, `doneAt`, `doneBy`,
   `doneName`, `cancelledAt`, `cancelledBy`.
+- `alerts/{auto}`: `kind` ('notOnList'), `name`, `reg`, `by`, `byName`, `at`, `status` ('open' → 'done'), `doneBy`, `doneName`, `doneAt`.
 - `chat/{auto}`: `text` (≤300), `uid`, `name`, `at` — team chat tab; the app shows today's only (old ones stay until an admin deletes them).
 
 ## Spreadsheet format (owner's sample, Dec 2026)

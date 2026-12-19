@@ -8,6 +8,7 @@ import { checkinView } from './checkin.js';
 import { pickupView } from './pickup.js';
 import { adminView } from './admin.js';
 import { mountChat } from './chat.js';
+import { mountAdminAlerts } from './alerts.js';
 
 const VIEWS = { checkin: checkinView, pickup: pickupView, admin: adminView };
 const LABEL = { checkin: 'Check-in', pickup: 'Pickup', admin: 'Admin' };
@@ -64,6 +65,8 @@ function startRouting(user, role) {
   show();
   // Team chat tab on every screen. A chat problem must never stop check-in/pickup/admin from opening.
   try { cleanup.push(mountChat(user)); } catch (e) { console.error('chat', e); }
+  // Admins: big banner when check-in reports a customer not on the list. Also must never block a screen.
+  if (role === 'admin') try { cleanup.push(mountAdminAlerts(user)); } catch (e) { console.error('alerts', e); }
 }
 
 if (demo) {

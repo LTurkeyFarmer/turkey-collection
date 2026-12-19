@@ -162,8 +162,8 @@ function sparesList(sp, onAssign, customers) {
 }
 
 // Assign a spare turkey to a customer on the list, or to a new customer. It is only reserved: from then on it is an
-// ordinary box on that customer, and the gate checks them in as usual (a new customer is found by name too).
-// "Needs paying" tells the gate to send them to the shop first. Lives on document.body so live refreshes don't wipe it.
+// ordinary box on that customer, and check-in checks them in as usual (a new customer is found by name too).
+// "Needs paying" tells check-in to send them to the shop first. Lives on document.body so live refreshes don't wipe it.
 function assignDialog(spare, onAssign, customers) {
   document.getElementById('assign')?.remove();
   const err = h('p.warn');
@@ -195,8 +195,8 @@ function assignDialog(spare, onAssign, customers) {
     h('div.card.assign',
       h('h1', `Assign box ${spare.box}`),
       h('p.small', (spare.weight != null ? `Spare turkey, ${Math.round(spare.weight * 10) / 10} kg. ` : 'Spare turkey. ') +
-        'From now on it is an ordinary box on their order; the gate checks them in as usual.'),
-      h('label.check', pay, ' Needs paying — the gate sends them to the shop first'),
+        'From now on it is an ordinary box on their order; check-in checks them in as usual.'),
+      h('label.check', pay, ' Needs paying — check-in sends them to the shop first'),
       h('h3', 'Customer on the list'), q, results,
       h('h3', 'Or a new customer'), h('div.row', first, sur), addNew,
       err, h('button.link', { onclick: close }, 'Cancel')));

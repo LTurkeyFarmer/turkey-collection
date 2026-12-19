@@ -60,6 +60,11 @@ export const assignSpare = async (box, a) => {
   state.customers.meta.spares = state.customers.meta.spares.map(spareAssigner(box, a));
   save();
 };
+const alertList = () => Object.entries(state.alerts || {}).map(([id, a]) => ({ id, ...a })).sort((a, b) => a.at - b.at);
+export const raiseAlert = async (a, user) => { (state.alerts ||= {})[newId()] = { kind: 'notOnList', name: a.name, reg: a.reg || '', by: user.uid, byName: user.displayName || '', at: now(), status: 'open' }; save(); };
+export const watchOpenAlerts = (cb) => on(() => cb(alertList().filter((a) => a.status === 'open')));
+export const watchMyAlerts = (uid, cb) => on(() => cb(alertList().filter((a) => a.by === uid)));
+export const resolveAlert = async (id, user) => { Object.assign(state.alerts[id], { status: 'done', doneBy: user.uid, doneName: user.displayName || '', doneAt: now() }); save(); };
 export const watchChat = (cb) => on(() => { const t = new Date().setHours(0, 0, 0, 0); cb((state.chat || []).filter((m) => m.at >= t).slice(-60)); });
 export const sendChat = async (text, user) => { (state.chat ||= []).push({ id: newId(), text: String(text).slice(0, 300), uid: user.uid, name: user.displayName || 'Someone', at: now() }); save(); };
 const list = () => sortOrders(Object.entries(state.orders).map(([id, o]) => ({ id, ...o })));

@@ -75,7 +75,7 @@ export const spareAssigner = (BOX, a) => (spare) => {
       assignedName: [c ? c.surname : a.surname, c ? c.first : a.first].filter(Boolean).join(', '), needsPaying: !!a.needsPaying };
   };
 
-/** Check-in's customer list: the sheet's customers plus one entry per spare reserved for a NEW customer, so the gate
+/** Check-in's customer list: the sheet's customers plus one entry per spare reserved for a NEW customer, so check-in
  * finds them by name like anyone else. Reserved spares become ordinary boxes on that customer (no "spare" label). */
 export function withReservedSpares(customers, spares) {
   const forId = new Map();

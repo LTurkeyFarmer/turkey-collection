@@ -7,7 +7,8 @@ Detail: `docs/HANDOVER.md` (records, data model, spec), `docs/SETUP.md` (owner's
 Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mostly 1 per customer). Replaces the
 WhatsApp group between the gate and the pickup team:
 **Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…; no placeholder text, owner's choice) → Enter →
-surname or first name (names only; address is a backup search used only when no name matches; box numbers not
+surname or first name (customers whose whole order has already been through — collected or at pickup — are hidden
+from search, owner 19 Dec; names only; address is a backup search used only when no name matches; box numbers not
 searched; address shown under results only when several share a name or it was found by address) → Enter picks a single match → all boxes + extras (Beef, Lamb…)
 on the order go (no untick: the gate never removes items, owner 19 Dec; boxes already collected/at pickup are left
 out automatically and marked in the order check) (several boxes + extras per customer: one item per
@@ -36,6 +37,9 @@ sees "Needs paying — send to the shop" + a confirm on Send. Stats count spare 
 of the customer list wipes reservations), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
+**Not on the list** → check-in can't fix it: name + vehicle → **Alert admin** (`alerts/{id}`); admins get a big red
+banner on every screen with a ping (`src/alerts.js`) until "Dealt with"; check-in sees "Waiting for admin / Dealt with".
+Check-in can no longer send a typed name to pickup. App text says "check-in", never "the gate" (owner).
 **Team chat** (`src/chat.js`): tab on the left edge of every screen (mid-height; 68% down on phones); tap → type → Send → it closes; flashes with a
 count on other devices (unseen = newer than this device's `turkey-chat-seen`). Today's messages only, `chat/{id}`
 {text ≤300, uid, name, at}; staff post as themselves, admins delete. For "who wants a cuppa", never for cars.
@@ -69,7 +73,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats + data-layer check, 10 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
-  download blocked) — runs in GitHub Actions on every push (15 rule tests incl. chat passed in CI, 19 Dec 2026).
+  download blocked) — runs in GitHub Actions on every push (rule tests incl. chat + alerts run in CI).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
   (2 tabs: phone + iPad + admin, sample xlsx upload, sample WhatsApp zip) and saves screenshots. In Claude's
   workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 18 checks pass (19 Dec 2026),
@@ -118,7 +122,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Open items
 - Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
   `firestore.rules` change must again be published in the console.
-- Rules with chat published by owner 19 Dec; owner confirmed the live app + Chat tab working after `c7be05a`.
+- **Publish `firestore.rules` (alerts added 19 Dec)** — until then Alert admin fails and no banner shows.
+- Rules with chat published 19 Dec; owner confirmed the live app + Chat tab working after `c7be05a`.
   FIXED 19 Dec: people not yet let in hung on "Loading…" (`shownRole` started null) — owner to confirm.
 - Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a

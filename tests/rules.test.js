@@ -160,3 +160,18 @@ test('team chat: staff post as themselves, strangers cannot read or post, only a
   await assertFails(deleteDoc(doc(as('chk'), 'chat/m1')));
   await assertSucceeds(deleteDoc(doc(as('adm'), 'chat/m1')));
 });
+
+test('not-on-the-list alerts: check-in raises, only admins see all and mark dealt with', async () => {
+  const al = (uid, extra = {}) => ({ kind: 'notOnList', name: 'Mr Nobody', reg: 'NOL', by: uid, byName: 'C', at: serverTimestamp(), status: 'open', ...extra });
+  await assertSucceeds(addDoc(collection(as('chk'), 'alerts'), al('chk')));
+  await assertFails(addDoc(collection(as('pik'), 'alerts'), al('pik'))); // pickup can't raise
+  await assertFails(addDoc(collection(as('stranger'), 'alerts'), al('stranger')));
+  await assertFails(addDoc(collection(as('chk'), 'alerts'), al('adm'))); // pretending to be someone else
+  await assertFails(addDoc(collection(as('chk'), 'alerts'), al('chk', { status: 'done' })));
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'alerts/a1'), al('chk', { at: new Date() })));
+  await assertSucceeds(getDocs(query(collection(as('chk'), 'alerts'), where('by', '==', 'chk'))));
+  await assertFails(getDocs(collection(as('pik'), 'alerts')));
+  await assertSucceeds(getDocs(query(collection(as('adm'), 'alerts'), where('status', '==', 'open'))));
+  await assertFails(updateDoc(doc(as('chk'), 'alerts/a1'), { status: 'done', doneBy: 'chk', doneName: 'C', doneAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(as('adm'), 'alerts/a1'), { status: 'done', doneBy: 'adm', doneName: 'A', doneAt: serverTimestamp() }));
+});
