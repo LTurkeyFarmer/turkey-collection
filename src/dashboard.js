@@ -1,11 +1,11 @@
 // Dashboard: the same view for live orders and for an imported WhatsApp export (both become "pickups").
-import { h, fmtTime, fmtDur, download, plural } from './ui.js';
+import { h, fmtTime, fmtDur, download, plural, asDate } from './ui.js';
 import { fullName, toCSV, searchCustomers } from './parse.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel', label), h('div.tvalue', value), sub ? h('div.tsub', sub) : null);
 
-export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null, customers = [] } = {}) {
+export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
   const s = stats;
   return h('div.dash',
     title && h('h2', title),
@@ -37,7 +37,7 @@ export function dashboard(stats, { title = '', live = true, green = 3, amber = 5
     chart(s.slots),
     s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', fmtTime(b.at)), ` (${plural(b.cars, 'car')})`])) : null,
     s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
-    notCollected(s));
+    notCollected(s, contacted, onContacted));
 }
 
 // Longest current wait: ticks every second and takes the pickup screen's border colours (blue = nobody waiting).
@@ -204,16 +204,36 @@ function assignDialog(spare, onAssign, customers) {
   q.focus();
 }
 
-let openNC = false; // keep open across live refreshes
-function notCollected(s) {
+let openNC = false, hideContacted = false; // kept across live refreshes
+// End of the last day: admin rings/texts everyone still to collect and ticks them off. Contacted marks live in
+// customers/meta.contacted (cleared by a re-upload of the list).
+function notCollected(s, contacted, onContacted) {
   if (!s.notCollected.length) return h('p', h('b', 'Every customer has collected.'));
-  const rows = s.notCollected;
-  const details = h('details', { open: openNC, ontoggle: (e) => { openNC = e.currentTarget.open; } }, h('summary', `Not yet collected (${rows.length})`),
-    h('button.sm.ghost', { onclick: () => download('not-collected.csv', toCSV([['First', 'Surname', 'Address', 'Phone', 'Boxes', 'Extras', 'Part collected'],
-      ...rows.map((c) => [c.first, c.surname, c.address, c.phone, c.boxes.join(' '), c.extras.join(' '), c.part ? 'yes' : ''])])) }, 'Download list (CSV)'),
-    h('table.tbl', h('thead', h('tr', h('th', 'Name'), h('th', 'Address'), h('th', 'Boxes'), h('th', ''))),
-      h('tbody', rows.map((c) => h('tr', h('td', fullName(c)), h('td', c.address), h('td', [...c.boxes, ...c.extras].join(', ')), h('td', c.part ? 'part' : ''))))));
-  return details;
+  const all = s.notCollected, marks = contacted || {};
+  const when = (m) => (m ? asDate(m.at)?.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) || '' : '');
+  const done = all.filter((c) => marks[c.id]).length;
+  const rows = hideContacted ? all.filter((c) => !marks[c.id]) : all;
+  const csv = () => download('not-collected.csv', toCSV([['First', 'Surname', 'Phone', 'Email', 'Address', 'Boxes', 'Extras', 'Part collected', 'Contacted at', 'Contacted by'],
+    ...all.map((c) => { const m = marks[c.id]; return [c.first, c.surname, c.phone, c.email || '', c.address, c.boxes.join(' '), c.extras.join(' '), c.part ? 'yes' : '',
+      m ? asDate(m.at)?.toLocaleString('en-GB') || '' : '', m?.name || '']; })]));
+  const noContact = all.filter((c) => !c.phone && !c.email).length;
+  return h('details', { id: 'nc', open: openNC, ontoggle: (e) => { openNC = e.currentTarget.open; } },
+    h('summary', `Not yet collected (${all.length})`, onContacted ? ` · ${done} contacted` : ''),
+    h('div.row', h('button.sm.ghost', { onclick: csv }, 'Download list (CSV)'),
+      onContacted && h('label.small', h('input', { type: 'checkbox', checked: hideContacted, onchange: (e) => { hideContacted = e.target.checked; e.target.closest('details').replaceWith(notCollected(s, contacted, onContacted)); } }), ' Hide contacted')),
+    noContact ? h('p.small', `${noContact} with no phone or email on the list — add a Phone / Email column to the sheet.`) : null,
+    h('table.tbl.nc', h('thead', h('tr', h('th', 'Name'), h('th', 'Phone'), h('th', 'Email'), h('th', 'Boxes'), onContacted ? h('th', 'Contacted') : null)),
+      h('tbody', rows.map((c) => {
+        const m = marks[c.id];
+        return h('tr' + (m ? '.contacted' : ''),
+          h('td', h('b', fullName(c)), c.part ? h('span.small', ' (part collected)') : null, c.address ? h('div.small', c.address) : null),
+          h('td', c.phone ? h('a', { href: 'tel:' + c.phone.replace(/[^\d+]/g, '') }, c.phone) : '–'),
+          h('td', c.email ? h('a', { href: 'mailto:' + c.email }, c.email) : '–'),
+          h('td', [...c.boxes, ...c.extras].join(', ')),
+          onContacted ? h('td', m
+            ? h('span', h('span.small', `✓ ${when(m)}${m.name ? ' ' + m.name.split(' ')[0] : ''} `), h('button.link', { onclick: () => onContacted(c, false) }, 'undo'))
+            : h('button.sm', { onclick: (e) => { e.target.disabled = true; onContacted(c, true); } }, 'Mark contacted')) : null);
+      }))));
 }
 
 /* ------------------------------------------------------------------ Years: compare pickup days across years */

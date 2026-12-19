@@ -25,7 +25,8 @@ Comments column (owner's sample sheet has no Notes column yet — add one and re
 down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
 and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) for 12 s only — a wrong tap.
 **Admin** (Google sign-in; owner = first to claim): live dashboard (boxes due / collected / at pickup / remaining,
-spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV; donuts for
+spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
+**Mark contacted** ticks with time + who, Hide contacted, CSV — for the end-of-day-2 reminder round); donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
 ticking each second with the pickup border colours; **Spare turkeys** tile → "See list" opens box / weight / status
 (available, reserved, at pickup, gone) + CSV. **Assign** reserves a spare for a listed or new customer (+ optional
@@ -67,7 +68,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Branding: Lydiard Turkeys slate blue `#4A6580` (logo/icons copied from Farm Jobs). Status colours only for waits.
 - **Look** (19 Dec, unslop by Damir Sokolovsky, CC BY 4.0, credit in `style.css`): slate the one accent, hairlines,
   `--r-*` radii, line icons via `icon()` (no emoji), kraft box-label tags for box numbers; pickup keeps heavy weights
-  on purpose; test-mode stripes on purpose. Owner preferred it to a Gemini redesign (unpushed local branch only).
+  on purpose; test-mode stripes on purpose.
 
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats + data-layer check, 10 tests).

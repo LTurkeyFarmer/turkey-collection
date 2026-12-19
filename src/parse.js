@@ -28,7 +28,8 @@ export function parseCustomerRows(rows) {
   const cAddr = col('address');
   const cWO = col('weight ordered');
   const cWB = col('weight boxed');
-  const cPhone = col('phone', 'tel', 'mobile');
+  const cPhone = col('phone', 'tel', 'mobile', 'contact number');
+  const cEmail = col('email', 'e-mail', 'e mail');
   const cNotes = col('notes', 'note', 'comments');
   const boxCols = head.map((h, i) => (/\bbox\b|box ?(no|num)/.test(h) && !h.includes('weight') ? i : -1)).filter((i) => i >= 0);
   if (!boxCols.length) throw new Error('No "Box Number" column found.');
@@ -55,7 +56,7 @@ export function parseCustomerRows(rows) {
     if (!boxes.length && !extras.length) problems.push(`Row ${rowNo} (${first} ${surname}): no box number.`);
     customers.push({
       id: 'r' + rowNo, first, surname, address: cAddr >= 0 ? norm(r[cAddr]) : '',
-      phone: cPhone >= 0 ? norm(r[cPhone]) : '', notes: cNotes >= 0 ? norm(r[cNotes]) : '',
+      phone: cPhone >= 0 ? norm(r[cPhone]) : '', email: cEmail >= 0 ? norm(r[cEmail]) : '', notes: cNotes >= 0 ? norm(r[cNotes]) : '',
       boxes, extras, weightOrdered: w(cWO), weightBoxed: w(cWB),
     });
   });

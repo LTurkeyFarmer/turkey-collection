@@ -1,7 +1,7 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary } from './ui.js';
 import {
-  demo, resetDemo, assignSpare, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
+  demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, toCSV, fullName } from './parse.js';
@@ -38,7 +38,8 @@ export function adminView(ctx) {
     return h('div', settings?.testMode ? h('p.warnbox', 'Test mode: showing test check-ins only.') : null,
       dashboard(computeStats(customers, spares, shown().map(orderToPickup)), { live: true,
         green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS,
-        customers,
+        customers, contacted: meta?.contacted || {},
+        onContacted: async (c, on) => { try { await setContacted(c.id, on, ctx.user); } catch (e) { toast('Not saved: ' + e.message, 5000); } },
         onAssignSpare: async (spare, a) => {
           await assignSpare(spare.box, a);
           toast(a ? `Box ${spare.box} reserved for ${a.customer ? fullName(a.customer) : [a.first, a.surname].filter(Boolean).join(' ')}` : `Box ${spare.box} is available again`);

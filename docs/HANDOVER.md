@@ -17,8 +17,8 @@
   `pendingOwnerName`, `pendingAt` (offer, 7-day expiry), `previousOwnerUid`, `transferredAt`.
 - `requests/{uid}`: `name`, `at` — people who signed in and want letting in.
 - `staff/{uid}`: `name`, `role` ('admin' | 'checkin' | 'pickup'), `addedAt`.
-- `customers/meta`: `chunks`, `count`, `spares: [{box, weight, row, assignedTo?, assignedName?}]` (assigned = reserved for a customer id), `fileName`, `uploadedAt`, `uploadedBy`.
-- `customers/c0…cN`: `rows: [{id: 'r<sheet row>', first, surname, address, phone, notes, boxes: ['127'], extras: ['Beef'], weightOrdered, weightBoxed}]`.
+- `customers/meta`: `chunks`, `count`, `spares: [{box, weight, row, assignedTo?, assignedName?}]` (assigned = reserved for a customer id), `fileName`, `uploadedAt`, `uploadedBy`, `contacted: {<customer id>: {at, by, name}}` (end-of-day-2 reminder ticks from the dashboard's Not yet collected list; admin-writable, no rule change; a re-upload clears them).
+- `customers/c0…cN`: `rows: [{id: 'r<sheet row>', first, surname, address, phone, email (Phone/Tel/Mobile and Email columns), notes, boxes: ['127'], extras: ['Beef'], weightOrdered, weightBoxed}]`.
 - `seasons/{year}`: `year`, `customers`, `boxesDue`, `spares`, `extras {Beef: n}`, `fileName`, `uploadedAt` (written on upload).
 - `orders/{auto}`: `season` (year, int), `test` (bool), `source` ('whatsapp' for imported history, else absent), `reg`, `customerId`, `customerName`, `address`, `boxes[]`, `spareBoxes[]`, `extras[]`, `note`,
   `status` ('queued' → 'done' | 'cancelled'), `checkinAt`, `checkinBy`, `checkinName`, `doneAt`, `doneBy`,

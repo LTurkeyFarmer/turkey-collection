@@ -24,7 +24,7 @@ function seed() {
   for (let i = 0; i < 48; i++) {
     const boxes = [String(box++)]; if (i % 9 === 4) boxes.push(String(box++));
     customers.push({ id: 'r' + (i + 2), first: firsts[i % 16], surname: surs[(i * 7) % 16], address: `${i + 3} Demo Lane`,
-      phone: '', notes: i === 7 ? 'Giblets in a separate bag, please' : '', boxes, extras: i % 7 === 3 ? ['Beef'] : i % 11 === 5 ? ['Lamb'] : [], weightOrdered: 5 + (i % 5), weightBoxed: 5.2 + (i % 5) });
+      phone: i % 9 === 4 ? '' : `07700 900${String(100 + i).slice(-3)}`, notes: i === 7 ? 'Giblets in a separate bag, please' : '', boxes, extras: i % 7 === 3 ? ['Beef'] : i % 11 === 5 ? ['Lamb'] : [], weightOrdered: 5 + (i % 5), weightBoxed: 5.2 + (i % 5) });
   }
   const spares = [{ box: String(box++), weight: 6.1 }, { box: String(box++), weight: 4.8 }, { box: String(box++), weight: 7.3 }];
   // Two made-up past years (Day 1 and Day 2 on different dates each year) so the Years tab has something to show.
@@ -55,6 +55,11 @@ export const watchCustomers = (cb) => on(() => cb(state.customers ? { customers:
 export const saveCustomers = async ({ customers, spares }, fileName, user) => {
   (state.seasons ||= {})[season()] = { year: season(), customers: customers.length, boxesDue: customers.reduce((a, c) => a + c.boxes.length, 0), spares: spares.length };
   state.customers = { meta: { chunks: 1, count: customers.length, spares, fileName, uploadedAt: now(), uploadedBy: user.displayName }, rows: customers }; save();
+};
+export const setContacted = async (id, on, user) => {
+  const m = state.customers.meta; m.contacted ||= {};
+  if (on) m.contacted[id] = { at: now(), by: user.uid, name: user.displayName || '' }; else delete m.contacted[id];
+  save();
 };
 export const assignSpare = async (box, a) => {
   state.customers.meta.spares = state.customers.meta.spares.map(spareAssigner(box, a));

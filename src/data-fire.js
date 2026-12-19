@@ -2,7 +2,7 @@
 // Collections: settings/app, staff/{uid}, requests/{uid}, customers/{meta|c0..cN}, orders/{id}, seasons/{year}.
 // See docs/HANDOVER.md. Every order carries season (year) and test (made in test mode) so years can be compared.
 import {
-  doc, collection, query, where, orderBy, limitToLast, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction, arrayUnion,
+  doc, collection, query, where, orderBy, limitToLast, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction, arrayUnion, FieldPath,
 } from 'firebase/firestore';
 import { db } from './fb.js';
 import { docsOf, asDate } from './ui.js';
@@ -52,6 +52,10 @@ export function watchCustomers(cb, err) {
     cb({ customers, spares: meta.spares || [], meta });
   }, err);
 }
+/** Admin: mark a not-yet-collected customer as contacted (reminder call/text), or clear it. Kept in customers/meta
+ * (admins may write it, so no rule change); re-uploading the customer list clears it, like spare reservations. */
+export const setContacted = (customerId, on, user) => updateDoc(doc(db, 'customers', 'meta'), new FieldPath('contacted', customerId),
+  on ? { at: Timestamp.now(), by: user.uid, name: user.displayName || '' } : deleteField());
 export async function saveCustomers({ customers, spares }, fileName, user) {
   const old = await getDocs(collection(db, 'customers'));
   const batch = writeBatch(db);

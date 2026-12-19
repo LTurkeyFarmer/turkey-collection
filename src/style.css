@@ -298,3 +298,6 @@ button.send.alertbtn { background:var(--red); }
 .logdetail .dispute { margin-top:.6em; padding:.6em .7em; border:1px solid var(--line, #d8dee4); border-radius:var(--r-sm, 6px); background:#fff; max-width:560px; }
 .logdetail .dispute input { margin:.25em 0; }
 .logdetail .dispute .row input { flex:1; }
+.tbl.nc tr.contacted td { color:var(--muted, #6b7785); background:#f4f7f5; }
+.tbl.nc td a { color:var(--slate, #4A6580); white-space:nowrap; }
+#nc .row label { display:flex; align-items:center; gap:.3em; white-space:nowrap; flex:0 0 auto; }
