@@ -17,12 +17,13 @@
   `pendingOwnerName`, `pendingAt` (offer, 7-day expiry), `previousOwnerUid`, `transferredAt`.
 - `requests/{uid}`: `name`, `at` — people who signed in and want letting in.
 - `staff/{uid}`: `name`, `role` ('admin' | 'checkin' | 'pickup'), `addedAt`.
-- `customers/meta`: `chunks`, `count`, `spares: [{box, weight, row}]`, `fileName`, `uploadedAt`, `uploadedBy`.
+- `customers/meta`: `chunks`, `count`, `spares: [{box, weight, row, assignedTo?, assignedName?}]` (assigned = reserved for a customer id), `fileName`, `uploadedAt`, `uploadedBy`.
 - `customers/c0…cN`: `rows: [{id: 'r<sheet row>', first, surname, address, phone, notes, boxes: ['127'], extras: ['Beef'], weightOrdered, weightBoxed}]`.
 - `seasons/{year}`: `year`, `customers`, `boxesDue`, `spares`, `extras {Beef: n}`, `fileName`, `uploadedAt` (written on upload).
 - `orders/{auto}`: `season` (year, int), `test` (bool), `source` ('whatsapp' for imported history, else absent), `reg`, `customerId`, `customerName`, `address`, `boxes[]`, `spareBoxes[]`, `extras[]`, `note`,
   `status` ('queued' → 'done' | 'cancelled'), `checkinAt`, `checkinBy`, `checkinName`, `doneAt`, `doneBy`,
   `doneName`, `cancelledAt`, `cancelledBy`.
+- `chat/{auto}`: `text` (≤300), `uid`, `name`, `at` — team chat tab; the app shows today's only (old ones stay until an admin deletes them).
 
 ## Spreadsheet format (owner's sample, Dec 2026)
 Header row: `Name | Surname | Address | Weight Ordered | Weight Boxed | Box Number | Box Number | Box Number`.

@@ -145,3 +145,18 @@ test('seasons: staff read, admins write', async () => {
   await assertFails(setDoc(doc(as('chk'), 'seasons/2026'), { year: 2026 }));
   await assertFails(getDoc(doc(as('stranger'), 'seasons/2026')));
 });
+
+test('team chat: staff post as themselves, strangers cannot read or post, only admins delete', async () => {
+  const msg = (uid, extra = {}) => ({ text: 'Who wants a cuppa?', uid, name: 'C', at: serverTimestamp(), ...extra });
+  for (const u of ['boss', 'adm', 'chk', 'pik']) await assertSucceeds(addDoc(collection(as(u), 'chat'), msg(u)));
+  await assertSucceeds(getDocs(collection(as('pik'), 'chat')));
+  await assertFails(getDocs(collection(as('stranger'), 'chat')));
+  await assertFails(addDoc(collection(as('stranger'), 'chat'), msg('stranger')));
+  await assertFails(addDoc(collection(as('chk'), 'chat'), msg('pik'))); // pretending to be someone else
+  await assertFails(addDoc(collection(as('chk'), 'chat'), msg('chk', { text: 'x'.repeat(301) })));
+  await assertFails(addDoc(collection(as('chk'), 'chat'), msg('chk', { at: new Date(2020, 0, 1) })));
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'chat/m1'), msg('chk', { at: new Date() })));
+  await assertFails(updateDoc(doc(as('chk'), 'chat/m1'), { text: 'edited' }));
+  await assertFails(deleteDoc(doc(as('chk'), 'chat/m1')));
+  await assertSucceeds(deleteDoc(doc(as('adm'), 'chat/m1')));
+});

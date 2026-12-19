@@ -120,5 +120,17 @@ service cloud.firestore {
         || (can('checkin') && resource.data.status == 'cancelled' && request.resource.data.status == 'queued'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt', 'cancelledBy']));
     }
+
+    // Team chat (side tab on every screen): staff read and post their own messages; admins can delete. No edits.
+    match /chat/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['text', 'uid', 'name', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100;
+      allow delete: if isAdmin();
+    }
   }
 }

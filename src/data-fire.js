@@ -2,7 +2,7 @@
 // Collections: settings/app, staff/{uid}, requests/{uid}, customers/{meta|c0..cN}, orders/{id}, seasons/{year}.
 // See docs/HANDOVER.md. Every order carries season (year) and test (made in test mode) so years can be compared.
 import {
-  doc, collection, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction,
+  doc, collection, query, where, orderBy, limitToLast, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction,
 } from 'firebase/firestore';
 import { db } from './fb.js';
 import { docsOf, asDate } from './ui.js';
@@ -83,6 +83,14 @@ export function assignSpare(box, customer) {
     tx.update(ref, { spares });
   });
 }
+
+/** Team chat: today's messages only (the tab is for "who wants a cuppa", not a record). */
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+export const watchChat = (cb, err) => onSnapshot(query(collection(db, 'chat'), where('at', '>=', Timestamp.fromDate(startOfToday())), orderBy('at'), limitToLast(60)),
+  (s) => cb(docsOf(s)), err);
+export const sendChat = (text, user) => addDoc(collection(db, 'chat'), {
+  text: String(text).slice(0, 300), uid: user.uid, name: (user.displayName || 'Someone').slice(0, 100), at: serverTimestamp(),
+});
 
 /** Orders: one per car. status 'queued' (sent to pickup) -> 'done' (loaded) | 'cancelled'. */
 // This year's orders only (history is loaded on demand by loadHistory).

@@ -12,6 +12,7 @@ export const createOrder = pass('createOrder'), completeOrder = pass('completeOr
 export const cancelOrder = pass('cancelOrder'), restoreOrder = pass('restoreOrder'), setTestMode = pass('setTestMode'), finishTesting = pass('finishTesting');
 export const loadHistory = pass('loadHistory'), saveWhatsAppHistory = pass('saveWhatsAppHistory');
 export const watchStaff = pass('watchStaff'), watchRequests = pass('watchRequests');
+export const watchChat = pass('watchChat'), sendChat = pass('sendChat');
 export const offerOwnership = pass('offerOwnership'), cancelOwnershipOffer = pass('cancelOwnershipOffer');
 export const letIn = pass('letIn'), setRole = pass('setRole'), removeStaff = pass('removeStaff'), rejectRequest = pass('rejectRequest');
 export const { orderToPickup, sortOrders } = fire;

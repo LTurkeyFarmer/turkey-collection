@@ -7,6 +7,7 @@ import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 import { checkinView } from './checkin.js';
 import { pickupView } from './pickup.js';
 import { adminView } from './admin.js';
+import { mountChat } from './chat.js';
 
 const VIEWS = { checkin: checkinView, pickup: pickupView, admin: adminView };
 const LABEL = { checkin: 'Check-in', pickup: 'Pickup', admin: 'Admin' };
@@ -61,6 +62,7 @@ function startRouting(user, role) {
   window.addEventListener('hashchange', show);
   cleanup.push(() => window.removeEventListener('hashchange', show));
   show();
+  cleanup.push(mountChat(user)); // team chat tab, on every screen
 }
 
 if (demo) {

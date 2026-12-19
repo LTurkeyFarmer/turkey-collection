@@ -61,6 +61,8 @@ export const assignSpare = async (box, customer) => {
       : (({ assignedTo, assignedName, ...rest }) => rest)(s)));
   save();
 };
+export const watchChat = (cb) => on(() => { const t = new Date().setHours(0, 0, 0, 0); cb((state.chat || []).filter((m) => m.at >= t).slice(-60)); });
+export const sendChat = async (text, user) => { (state.chat ||= []).push({ id: newId(), text: String(text).slice(0, 300), uid: user.uid, name: user.displayName || 'Someone', at: now() }); save(); };
 const list = () => sortOrders(Object.entries(state.orders).map(([id, o]) => ({ id, ...o })));
 export const watchOrders = (cb) => on(() => cb(list().filter((o) => (o.season || season()) === season())));
 export const watchQueue = (cb) => on(() => cb(list().filter((o) => o.status === 'queued')));

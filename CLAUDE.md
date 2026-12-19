@@ -32,6 +32,9 @@ it. The usual process follows: when that customer is checked in, check-in adds t
 spare", removable) and shows it in the order check (owner, 19 Dec). Re-uploading the customer list wipes reservations)), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
+**Team chat** (`src/chat.js`): tab on the left edge of every screen; tap → type → Send → it closes; flashes with a
+count on other devices (unseen = newer than this device's `turkey-chat-seen`). Today's messages only, `chat/{id}`
+{text ≤300, uid, name, at}; staff post as themselves, admins delete. For "who wants a cuppa", never for cars.
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
 uploaded in Admin → WhatsApp import gives the same dashboard; "Save as history" stores it as that year's real data.
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
@@ -115,9 +118,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Open items
 - Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
   `firestore.rules` change must again be published in the console.
-- FIXED 19 Dec: anyone not yet let in hung on "Loading…" (v1 bug: `shownRole` started as null, so role null was
-  "no change" and the join request was never sent). Owner to confirm with his personal account → waiting screen. Loading now shows
-  the version and, after 20 s, a Details line naming the step it stuck on — get that line from the owner.
+- **Publish `firestore.rules` (chat added 19 Dec)** — until then the chat tab stays hidden (listener refused).
+- FIXED 19 Dec: people not yet let in hung on "Loading…" (`shownRole` started null). Owner to confirm → waiting screen.
 - Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
   spare / extra"). Order check still shows the extra unmarked; a small "already sent" label would avoid confusion.
