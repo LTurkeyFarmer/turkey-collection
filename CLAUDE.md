@@ -6,9 +6,10 @@ Detail: `docs/HANDOVER.md` (records, data model, spec), `docs/SETUP.md` (owner's
 ## What it is
 Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mostly 1 per customer). Replaces the
 WhatsApp group between the gate and the pickup team:
-**Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…) → Enter →
+**Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…; no placeholder text, owner's choice) → Enter →
 surname (first name / address / box no. for duplicates) → Enter picks a single match → boxes + extras (Beef, Lamb…)
-come from the sheet already ticked → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+come from the sheet already ticked (several boxes + extras per customer: one item per
+"Box Number" column, or several in one cell split on `,` `&` `/`) → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
 (scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards
 down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
@@ -48,7 +49,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   preferred this one (Gemini version left on unpushed local branch only; brief pack: GEMINI-BRIEF).
 
 ## Run / test / deploy
-- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 7 tests).
+- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 8 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
   download blocked) — runs in GitHub Actions on every push (14 rule tests passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
@@ -81,7 +82,10 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   orders (`season == year`, ~600 docs, well inside 50k reads/day).
 - Box numbers are matched as text (`boxKey`): numbers are boxes, words in a box column are extras ("Beef").
   "Spare" rows = spare boxes, counted separately (owner: box numbers unique; spares shown separately).
-- Pickup shows customer name on every card (owner: name matters for Beef etc.); extras in purple.
+- Pickup shows the name **only when the car has extras** (Beef, Lamb…), as `SURNAME, First`; no addresses on pickup
+  (owner, 19 Dec). Check-in stores `customerName` as `Surname, First` from 19 Dec (older orders, manual names and
+  WhatsApp imports keep `First Surname`; pickup shows names without a comma as typed). Extras in purple. Notes show
+  on all 3 cards — check-in uses the note when an extra is under a different name to the order.
 - Pickup main area shows 3 cars (owner, 19 Dec), card base font 19px, offset right (`margin-left: (100% - w) * .75`).
 - Queue is strictly first-in order; any of the top three can be marked loaded. No reordering (so no drag UI needed).
 - Ownership handover by in-app offer + accept (owner's request: he tests/admins, then hands to the real owner,

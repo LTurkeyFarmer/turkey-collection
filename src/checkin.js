@@ -9,7 +9,7 @@ export function checkinView(ctx) {
   const st = { reg: '', q: '', boxes: new Set(), extras: new Set(), added: [], note: '', manualName: '' };
 
   // Vehicle marker: usually the last 3 of the reg; anything can be typed (Bike, Walk, Taxi…).
-  const regIn = h('input.reg', { placeholder: 'Reg letters, or Bike / Walk', maxLength: 12, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false, enterKeyHint: 'next',
+  const regIn = h('input.reg', { 'aria-label': 'Vehicle', maxLength: 12, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false, enterKeyHint: 'next',
     oninput: () => { st.reg = regIn.value.toUpperCase().trim(); regIn.value = regIn.value.toUpperCase(); renderSend(); },
     onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); (sel ? $send() : qIn).focus(); } } });
   // Enter with exactly one match picks it; then Enter again sends.
@@ -87,7 +87,7 @@ export function checkinView(ctx) {
     const toggle = (set, k) => h('button.toggle' + (set.has(k) ? '.on' : ''), { onclick: () => { set.has(k) ? set.delete(k) : set.add(k); renderPicked(); } }, set.has(k) ? '✓ ' : '', k);
     const bs = boxState();
     const addIn = h('input', { placeholder: 'Box no. (spare / extra)', inputMode: 'text', onkeydown: (e) => { if (e.key === 'Enter') { addBox(addIn.value); } } });
-    const noteIn = showNote || st.note ? h('input', { placeholder: 'Note for pickup', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } }) : null;
+    const noteIn = showNote || st.note ? h('input', { placeholder: 'Note for pickup (e.g. Beef is under another name)', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } }) : null;
     picked.append(h('section.card.selected',
       h('div.row.space', h('h2', '2. Customer'), h('button.link', { onclick: () => { sel = null; manual = false; renderPicked(); renderResults(); qIn.focus(); } }, 'Change')),
       sel ? [h('div.selname', fullName(sel), statusBadge(sel)), sel.address && h('div.small', sel.address), sel.notes && h('div.note', sel.notes)]
@@ -128,7 +128,7 @@ export function checkinView(ctx) {
     if (sel && custOrders(sel).length && !confirm(`${fullName(sel)} has already been checked in. Send another car for them?`)) return;
     sending = true; renderSend();
     try {
-      await createOrder({ reg: st.reg, customerId: sel?.id || null, customerName: sel ? fullName(sel) : st.manualName.trim(), address: sel?.address || '', ...it, note: st.note.trim() }, ctx.user, testMode);
+      await createOrder({ reg: st.reg, customerId: sel?.id || null, customerName: sel ? [sel.surname, sel.first].filter(Boolean).join(', ') : st.manualName.trim(), address: sel?.address || '', ...it, note: st.note.trim() }, ctx.user, testMode);
       toast(`Sent ${st.reg} to pickup`);
       Object.assign(st, { reg: '', q: '', boxes: new Set(), extras: new Set(), added: [], note: '', manualName: '' });
       sel = null; manual = false; showNote = false; regIn.value = ''; qIn.value = '';

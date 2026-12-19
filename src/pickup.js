@@ -7,6 +7,9 @@ import { watchQueue, watchSettings, completeOrder, undoComplete } from './data.j
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 import { topbar } from './chrome.js';
 
+// "Baker, Hana" (stored by check-in) -> "BAKER, Hana". Older/manual names without a comma are shown as typed.
+const pickupName = (n) => { const i = n.indexOf(','); return i > 0 ? n.slice(0, i).toUpperCase() + n.slice(i) : n; };
+
 export function pickupView(ctx) {
   let queue = [], seen = null, green = DEFAULT_GREEN_MINS, amber = DEFAULT_AMBER_MINS, audio = null, wake = null;
   const recentDone = []; // [{id, reg, at}] this device only, for Undo
@@ -27,8 +30,9 @@ export function pickupView(ctx) {
           (o.boxes || []).map((b) => h('span.pbox', b)),
           (o.spareBoxes || []).map((b) => h('span.pbox.spare', b, h('small', 'spare'))),
           extras.map((e) => h('span.pextra', e))),
-        i < 3 && h('div.pname', extras.length ? h('b', o.customerName || '') : o.customerName || '', o.address && i === 0 ? h('span.small', ' · ' + o.address) : null),
-        i < 2 && o.note && h('div.pnote', icon('note'), o.note)),
+        // Name only matters for extras (Beef, Lamb…), shown as SURNAME, First. No address. Notes on every card.
+        extras.length > 0 && o.customerName && h('div.pname', pickupName(o.customerName)),
+        o.note && h('div.pnote', icon('note'), o.note)),
       // Right column: timer + Loaded button, always visible however small the card.
       h('div.pside', h('span.elapsed', ''), i < 2 && h('span.small', 'In ' + fmtTime(o.checkinAt)),
         h('button.loaded', { 'aria-label': 'Loaded', onclick: (e) => done(o, e.currentTarget) }, i < 2 ? ['Loaded', icon('check')] : icon('check'))));

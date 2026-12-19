@@ -37,7 +37,8 @@ export function parseCustomerRows(rows) {
     if (!r || r.every((c) => norm(c) === '')) return;
     const rowNo = hi + k + 2; // spreadsheet row number, 1-based
     const first = norm(r[cFirst]), surname = cSur >= 0 ? norm(r[cSur]) : '';
-    const items = boxCols.map((i) => r[i]).filter((v) => norm(v) !== '');
+    // A cell may hold several items ("35, 36" or "12 & Beef"): split on commas, & and /.
+    const items = boxCols.flatMap((i) => String(r[i] ?? '').split(/[,&/]+/)).filter((v) => norm(v) !== '');
     const boxes = items.filter(isNumberBox).map(boxKey);
     const extras = items.filter((v) => !isNumberBox(v)).map(niceExtra);
     const w = (c) => (c >= 0 && r[c] !== '' && r[c] != null && !isNaN(+r[c]) ? +r[c] : null);
