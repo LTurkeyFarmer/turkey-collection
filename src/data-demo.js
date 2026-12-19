@@ -55,6 +55,12 @@ export const saveCustomers = async ({ customers, spares }, fileName, user) => {
   (state.seasons ||= {})[season()] = { year: season(), customers: customers.length, boxesDue: customers.reduce((a, c) => a + c.boxes.length, 0), spares: spares.length };
   state.customers = { meta: { chunks: 1, count: customers.length, spares, fileName, uploadedAt: now(), uploadedBy: user.displayName }, rows: customers }; save();
 };
+export const assignSpare = async (box, customer) => {
+  state.customers.meta.spares = state.customers.meta.spares.map((s) => (s.box !== box ? s
+    : customer ? { ...s, assignedTo: customer.id, assignedName: [customer.surname, customer.first].filter(Boolean).join(', ') }
+      : (({ assignedTo, assignedName, ...rest }) => rest)(s)));
+  save();
+};
 const list = () => sortOrders(Object.entries(state.orders).map(([id, o]) => ({ id, ...o })));
 export const watchOrders = (cb) => on(() => cb(list().filter((o) => (o.season || season()) === season())));
 export const watchQueue = (cb) => on(() => cb(list().filter((o) => o.status === 'queued')));

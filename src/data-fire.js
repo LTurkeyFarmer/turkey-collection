@@ -2,7 +2,7 @@
 // Collections: settings/app, staff/{uid}, requests/{uid}, customers/{meta|c0..cN}, orders/{id}, seasons/{year}.
 // See docs/HANDOVER.md. Every order carries season (year) and test (made in test mode) so years can be compared.
 import {
-  doc, collection, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp,
+  doc, collection, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction,
 } from 'firebase/firestore';
 import { db } from './fb.js';
 import { docsOf, asDate } from './ui.js';
@@ -69,6 +69,19 @@ export async function saveCustomers({ customers, spares }, fileName, user) {
     uploadedAt: serverTimestamp(), uploadedBy: user.displayName || '',
   });
   await batch.commit();
+}
+
+/** Reserve a spare turkey for a customer on the list (customer = null to unreserve). Check-in then adds it to
+ * that customer's order automatically. Stored on customers/meta.spares (admins may write customers). */
+export function assignSpare(box, customer) {
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, 'customers', 'meta'), snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('No customer list');
+    const spares = (snap.data().spares || []).map((s) => (s.box !== box ? s
+      : customer ? { ...s, assignedTo: customer.id, assignedName: [customer.surname, customer.first].filter(Boolean).join(', ') }
+        : (({ assignedTo, assignedName, ...rest }) => rest)(s)));
+    tx.update(ref, { spares });
+  });
 }
 
 /** Orders: one per car. status 'queued' (sent to pickup) -> 'done' (loaded) | 'cancelled'. */

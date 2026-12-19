@@ -58,16 +58,20 @@ export function checkinView(ctx) {
       results.append(h('button.result', { onclick: () => pick(c) },
         h('div.rname', h('b', c.surname), ' ', c.first, statusBadge(c)),
         (c.byAddress || count.get(nameKey(c)) > 1) && c.address && h('div.small', c.address),
-        h('div.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((e) => h('span.chip.extra', e)))));
+        h('div.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((e) => h('span.chip.extra', e)),
+          reservedFor(c).map((s) => h('span.chip.box.spare', s.box + ' spare')))));
     }
   }
+
+  const reservedFor = (c) => spares.filter((s) => s.assignedTo && s.assignedTo === c.id);
 
   function pick(c) {
     sel = c; manual = false;
     const bs = boxState();
     st.boxes = new Set(c.boxes.filter((b) => !bs.has(b))); // not already collected / queued
     st.extras = new Set(custOrders(c).length ? [] : c.extras);
-    st.added = [];
+    // Spare turkeys an admin reserved for this customer go on the order too (unless already sent).
+    st.added = reservedFor(c).filter((s) => !bs.has(s.box)).map((s) => ({ box: s.box, spare: true, reserved: true }));
     renderPicked(); renderResults();
     (st.reg ? $send() : regIn).focus();
   }
@@ -105,6 +109,10 @@ export function checkinView(ctx) {
         h('span.chips', c.boxes.map((b) => [h('span.chip.box', b), bs.get(b) === 'done' ? h('span.small', 'already collected') : bs.get(b) === 'queued' ? h('span.small', 'already at pickup') : null]),
           c.extras.map((e) => h('span.chip.extra', e)))),
       weight,
+      reservedFor(c).length > 0 && h('div.orow', h('span.olabel', 'Spare'),
+        h('span.chips', reservedFor(c).map((s) => [h('span.chip.box.spare', s.box),
+          h('span.small', [s.weight != null ? `${Math.round(s.weight * 10) / 10} kg` : null,
+            bs.get(s.box) === 'done' ? 'already collected' : bs.get(s.box) === 'queued' ? 'already at pickup' : 'reserved by admin'].filter(Boolean).join(' · '))]))),
       c.notes && h('div.note', icon('note'), c.notes));
   }
 
@@ -122,8 +130,8 @@ export function checkinView(ctx) {
         : h('input', { placeholder: 'Customer name', value: st.manualName, oninput: (e) => { st.manualName = e.target.value; renderSend(); } }),
       // Everything on the order goes (the gate doesn't remove items, owner 19 Dec). Added spares/extras can be taken off.
       st.added.length > 0 && h('div.chips', h('span.small', 'Added:'),
-        st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, icon('x'), a.extra || a.box, a.spare ? ' (spare)' : ''))),
-      h('details.more', { open: st.added.length > 0 || showNote },
+        st.added.map((a, i) => h('button.toggle.on.added', { onclick: () => { st.added.splice(i, 1); renderPicked(); } }, icon('x'), a.extra || a.box, a.reserved ? ' (reserved spare)' : a.spare ? ' (spare)' : ''))),
+      h('details.more', { open: st.added.some((a) => !a.reserved) || showNote },
         h('summary', 'Add a spare / extra box, or a note'),
         h('div.row', addIn, h('button.sm.ghost', { onclick: () => addBox(addIn.value) }, 'Add')),
         noteIn || h('button.link', { onclick: () => { showNote = true; renderPicked(); } }, '+ Note for pickup'))));

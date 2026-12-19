@@ -1,11 +1,11 @@
 // Dashboard: the same view for live orders and for an imported WhatsApp export (both become "pickups").
 import { h, fmtTime, fmtDur, download, plural } from './ui.js';
-import { fullName, toCSV } from './parse.js';
+import { fullName, toCSV, searchCustomers } from './parse.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel', label), h('div.tvalue', value), sub ? h('div.tsub', sub) : null);
 
-export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null } = {}) {
+export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null, customers = [] } = {}) {
   const s = stats;
   return h('div.dash',
     title && h('h2', title),
@@ -16,7 +16,7 @@ export function dashboard(stats, { title = '', live = true, green = 3, amber = 5
       tile('Remaining', s.remaining, `${pct(s.remaining, s.due)}%`, '.big'),
       sparesTile(s.spares),
       ...Object.entries(s.extras).map(([k, v]) => tile(k, `${v.gone} / ${v.due}`, `${v.due - v.gone} still to go`))),
-    sparesList(s.spares, live ? onAssignSpare : null),
+    sparesList(s.spares, live ? onAssignSpare : null, customers),
     h('div.donuts',
       donut('Boxes', [
         { label: 'Still in stock', value: s.remaining, cls: 'k-stock' },
@@ -131,57 +131,60 @@ function chart(slots) {
 // Spares tile: tap "See list" to open the spare boxes (box, weight, where it is) just below the tiles.
 let openSp = false;
 function sparesTile(sp) {
-  const t = tile('Spare turkeys', `${sp.total - sp.gone} left`, `${sp.gone} of ${sp.total} gone`);
+  const assigned = sp.list.filter((r) => r.status === 'assigned').length;
+  const t = tile('Spare turkeys', `${sp.total - sp.gone} left`, `${sp.gone} of ${sp.total} gone` + (assigned ? ` · ${assigned} reserved` : ''));
   if (sp.total) t.append(h('button.link.sm.seelist', { onclick: () => {
     openSp = true; const d = document.getElementById('spares'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   } }, 'See list'));
   return t;
 }
-function sparesList(sp, onAssign) {
+function sparesList(sp, onAssign, customers) {
   if (!sp.total) return null;
-  const order = { left: 0, queued: 1, gone: 2 };
+  const order = { left: 0, assigned: 1, queued: 2, gone: 3 };
   const rows = [...sp.list].sort((a, b) => order[a.status] - order[b.status] || (+a.box || 0) - (+b.box || 0) || String(a.box).localeCompare(String(b.box)));
   const left = rows.filter((r) => r.status === 'left');
   const kg = (w) => (w != null ? `${Math.round(w * 10) / 10} kg` : '–');
+  const label = (r) => ({ left: 'Available', assigned: `Reserved for ${r.assignedName || 'a customer'}`, queued: 'At pickup', gone: 'Gone' }[r.status]);
   return h('details', { id: 'spares', open: openSp, ontoggle: (e) => { openSp = e.currentTarget.open; } },
     h('summary', `Spare turkeys (${left.length} available of ${sp.total})`),
     h('button.sm.ghost', { onclick: () => download('spare-turkeys.csv', toCSV([['Box', 'Weight (kg)', 'Status'],
-      ...rows.map((r) => [r.box, r.weight ?? '', { left: 'Available', queued: 'At pickup', gone: 'Gone' }[r.status]])])) }, 'Download list (CSV)'),
+      ...rows.map((r) => [r.box, r.weight ?? '', label(r)])])) }, 'Download list (CSV)'),
     h('table.tbl', h('thead', h('tr', h('th', 'Box'), h('th', 'Weight'), h('th', 'Status'), onAssign && h('th', ''))),
       h('tbody', rows.map((r) => h('tr' + (r.status === 'gone' ? '.spare' : ''),
         h('td', h('span.chip.box', r.box)), h('td.num', kg(r.weight)),
-        h('td', { left: 'Available', queued: 'At pickup', gone: 'Gone' }[r.status]),
-        onAssign && h('td.actions', r.status === 'left' ? h('button.sm', { onclick: () => assignDialog(r, onAssign) }, 'Assign') : null))))));
+        h('td', label(r)),
+        onAssign && h('td.actions',
+          r.status === 'left' ? h('button.sm', { onclick: () => assignDialog(r, onAssign, customers) }, 'Assign') : null,
+          r.status === 'assigned' ? h('button.sm.ghost', { onclick: () => confirm(`Take spare ${r.box} back from ${r.assignedName}?`) && onAssign(r, null) }, 'Unassign') : null))))));
 }
 
-// Assign a spare turkey to a customer: asks for their name + vehicle, then sends it to the pickup queue in their name.
-// Lives on document.body (not #app) so live dashboard refreshes don't wipe what's being typed.
-function assignDialog(spare, onAssign) {
+// Assign a spare turkey to a customer on the list. It is only reserved: when that customer is checked in at the
+// gate as usual, check-in adds the spare to their order. Lives on document.body so live refreshes don't wipe the search.
+function assignDialog(spare, onAssign, customers) {
   document.getElementById('assign')?.remove();
-  const name = h('input', { placeholder: 'e.g. Smith, Jane', maxLength: 100, autocomplete: 'off' });
-  const reg = h('input', { placeholder: 'Reg letters, or Walk', maxLength: 12, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false,
-    oninput: () => { reg.value = reg.value.toUpperCase(); err.textContent = ''; } });
-  reg.setAttribute('autocorrect', 'off');
-  const note = h('input', { placeholder: 'Optional, e.g. phoned ahead', maxLength: 300 });
+  const results = h('div.aresults');
+  const q = h('input', { type: 'search', placeholder: 'Surname or first name', autocomplete: 'off', spellcheck: false,
+    oninput: () => render() });
+  q.setAttribute('autocorrect', 'off');
   const err = h('p.warn');
-  name.addEventListener('input', () => { err.textContent = ''; });
   const close = () => box.remove();
-  const go = h('button.big', { onclick: async () => {
-    const n = name.value.trim(), r = reg.value.trim().toUpperCase();
-    if (!n) { err.textContent = 'Enter the customer’s name.'; name.focus(); return; }
-    if (!r) { err.textContent = 'Enter the vehicle (reg letters, Bike or Walk).'; reg.focus(); return; }
-    go.disabled = true; err.textContent = '';
-    try { await onAssign(spare, { name: n, reg: r, note: note.value.trim() }); close(); }
-    catch (e) { err.textContent = 'Not sent: ' + (e.message || e); go.disabled = false; }
-  } }, 'Send to pickup');
+  function render() {
+    const found = q.value.trim() ? searchCustomers(customers, q.value).slice(0, 8) : [];
+    results.replaceChildren(...(q.value.trim() && !found.length ? [h('p.hint', 'No match. The customer must be on the list.')]
+      : found.map((c) => h('button.result', { onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        try { await onAssign(spare, c); close(); } catch (x) { err.textContent = 'Not saved: ' + (x.message || x); e.currentTarget.disabled = false; }
+      } }, h('div.rname', h('b', c.surname), ' ', c.first), c.address && h('div.small', c.address),
+        h('div.chips', c.boxes.map((b) => h('span.chip.box', b)), c.extras.map((x) => h('span.chip.extra', x)))))));
+  }
   const box = h('div.overlay', { id: 'assign', onkeydown: (e) => { if (e.key === 'Escape') close(); } },
     h('div.card.assign',
       h('h1', `Assign spare turkey ${spare.box}`),
-      h('p.small', spare.weight != null ? `${Math.round(spare.weight * 10) / 10} kg` : 'Weight not on the list'),
-      h('label', 'Customer name', name), h('label', 'Vehicle', reg), h('label', 'Note for pickup', note),
-      err, go, h('button.link', { onclick: close }, 'Cancel')));
+      h('p.small', (spare.weight != null ? `${Math.round(spare.weight * 10) / 10} kg. ` : '') +
+        'Pick the customer. When they are checked in at the gate, this turkey is added to their order.'),
+      q, results, err, h('button.link', { onclick: close }, 'Cancel')));
   document.body.append(box);
-  name.focus();
+  q.focus();
 }
 
 let openNC = false; // keep open across live refreshes

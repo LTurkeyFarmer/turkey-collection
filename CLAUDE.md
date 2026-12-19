@@ -26,8 +26,10 @@ and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) 
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV; donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
 ticking each second with the pickup border colours; **Spare turkeys** tile → "See list" opens box / weight / status
-(available, at pickup, gone) + CSV, and **Assign** on an available spare asks name + vehicle + note and sends it to
-pickup as an ordinary order (`customerId` null, `spareBoxes: [box]`; no rule change — admins may create orders)), Log
+(available, reserved, at pickup, gone) + CSV. **Assign** reserves an available spare for a customer on the list
+(search + tap; stored as `assignedTo`/`assignedName` on `customers/meta.spares`, no rule change); **Unassign** undoes
+it. The usual process follows: when that customer is checked in, check-in adds the spare to the order ("reserved
+spare", removable) and shows it in the order check (owner, 19 Dec). Re-uploading the customer list wipes reservations)), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")

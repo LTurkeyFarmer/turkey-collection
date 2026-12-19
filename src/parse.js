@@ -227,7 +227,7 @@ export function computeStats(customers, spares, pickups, now = new Date(), slotM
   return {
     due, collected, inQueue, remaining: due - collected - inQueue,
     spares: { total: spares.length, gone: spares.filter((s) => spareGone.has(s.box)).length,
-      list: spares.map((s) => ({ ...s, status: spareGone.has(s.box) ? 'gone' : spareQueued.has(s.box) ? 'queued' : 'left' })) },
+      list: spares.map((s) => ({ ...s, status: spareGone.has(s.box) ? 'gone' : spareQueued.has(s.box) ? 'queued' : s.assignedTo ? 'assigned' : 'left' })) },
     extras, customers: { total: customers.length, done: custDone, part: custPart, none: custNone },
     notCollected,
     cars: live.length, firstAt: times[0] || null, lastAt: times[times.length - 1] || null,
