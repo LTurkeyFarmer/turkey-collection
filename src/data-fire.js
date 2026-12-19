@@ -81,6 +81,14 @@ export function assignSpare(box, a) {
     tx.update(ref, { spares: (snap.data().spares || []).map(spareAssigner(box, a)) });
   });
 }
+/** Team chat: today's messages only (the tab is for "who wants a cuppa", not a record). */
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+export const watchChat = (cb, err) => onSnapshot(query(collection(db, 'chat'), where('at', '>=', Timestamp.fromDate(startOfToday())), orderBy('at'), limitToLast(60)),
+  (s) => cb(docsOf(s)), err);
+export const sendChat = (text, user) => addDoc(collection(db, 'chat'), {
+  text: String(text).slice(0, 300), uid: user.uid, name: (user.displayName || 'Someone').slice(0, 100), at: serverTimestamp(),
+});
+
 /** Orders: one per car. status 'queued' (sent to pickup) -> 'done' (loaded) | 'cancelled'. */
 // This year's orders only (history is loaded on demand by loadHistory).
 export const watchOrders = (cb, err) => onSnapshot(query(collection(db, 'orders'), where('season', '==', season())), (s) => cb(sortOrders(docsOf(s))), err);

@@ -70,7 +70,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   preferred this one (Gemini version left on unpushed local branch only; brief pack: GEMINI-BRIEF).
 
 ## Run / test / deploy
-- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 9 tests).
+- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats + data-layer check, 10 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
   download blocked) — runs in GitHub Actions on every push (15 rule tests incl. chat passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
@@ -150,4 +150,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   separate from the wait colours. `h()` treats a first child of 0 as content (`props != null`; it used to vanish). `h()` has no `#id`
   syntax — pass `{ id }` (`'div.overlay#offer'` made a class, so offers stacked; fixed 19 Dec).
 - `.pickup.idle` = whole pickup screen's no-cars state (e2e checks it); the empty-queue box is `.empty`.
+- **Demo tests can't see the real data layer**: a function missing from `data-fire.js` broke the live app on 19 Dec
+  (chat). A unit test now checks every `pass()` name exists in both `data-fire.js` and `data-demo.js`. Chat is wrapped
+  so a chat failure never stops a screen opening.
 - Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.

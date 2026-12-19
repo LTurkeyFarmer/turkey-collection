@@ -62,7 +62,8 @@ function startRouting(user, role) {
   window.addEventListener('hashchange', show);
   cleanup.push(() => window.removeEventListener('hashchange', show));
   show();
-  cleanup.push(mountChat(user)); // team chat tab, on every screen
+  // Team chat tab on every screen. A chat problem must never stop check-in/pickup/admin from opening.
+  try { cleanup.push(mountChat(user)); } catch (e) { console.error('chat', e); }
 }
 
 if (demo) {

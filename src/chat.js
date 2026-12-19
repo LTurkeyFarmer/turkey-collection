@@ -55,7 +55,8 @@ export function mountChat(user) {
     finally { sendBtn.disabled = false; }
   }
   // If the chat rules haven't been published yet, the listener is refused: hide the tab rather than nag.
-  const off = watchChat((m) => { msgs = m; root.hidden = false; render(); }, () => { root.hidden = true; });
+  let off = () => {};
+  try { off = watchChat((m) => { msgs = m; root.hidden = false; render(); }, () => { root.hidden = true; }); } catch (e) { root.hidden = true; console.error('chat', e); }
   const onKey = (e) => { if (open && !root.contains(e.target)) toggle(false); }; // tap elsewhere closes it
   document.addEventListener('pointerdown', onKey);
   return () => { off(); document.removeEventListener('pointerdown', onKey); root.remove(); };

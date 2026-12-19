@@ -109,3 +109,12 @@ test('reserved spares: ordinary box on the customer, new customers findable, cou
   assert.equal(s.spares.list.find((x) => x.box === '55').status, 'assigned');
   assert.equal(spares.map(spareAssigner('54', null))[0].assignedName, undefined, 'unassign clears it');
 });
+
+test('data layers: every function data.js passes through exists in BOTH Firestore and demo versions', () => {
+  // Demo-mode tests can't see a function missing from data-fire.js (that broke the live app on 19 Dec).
+  const names = [...readFileSync('src/data.js', 'utf8').matchAll(/pass\('(\w+)'\)/g)].map((m) => m[1]);
+  for (const f of ['src/data-fire.js', 'src/data-demo.js']) {
+    const src = readFileSync(f, 'utf8');
+    for (const n of names) assert.match(src, new RegExp(`export (async )?(function|const) ${n}\\b`), `${n} missing from ${f}`);
+  }
+});
