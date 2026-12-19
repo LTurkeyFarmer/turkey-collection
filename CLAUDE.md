@@ -35,7 +35,7 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 ## Run / test / deploy
 - `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 7 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
-  download blocked) — runs in GitHub Actions on every push.
+  download blocked) — runs in GitHub Actions on every push (9 rule tests passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
   (2 tabs: phone + iPad + admin, sample xlsx upload, sample WhatsApp zip) and saves screenshots. In Claude's
   workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 13 checks pass (Dec 2026).
@@ -68,7 +68,8 @@ uploaded in Admin → WhatsApp import gives the same dashboard from the customer
 - Manifest `display: browser` (Google sign-in unreliable in iOS standalone), same as Farm Jobs.
 
 ## Open items
-- Owner: Firebase setup (docs/SETUP.md), then Claude fills config, pushes, updates registry.
+- Owner: Firebase setup (docs/SETUP.md), then Claude fills config, pushes, updates registry. First deploy failed only
+  because GitHub Pages was not yet switched on (SETUP step 8) — re-run the Action after switching it on.
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
 - Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,
