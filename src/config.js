@@ -13,7 +13,7 @@ export const firebaseConfig = {
 // OAuth client "Web client (auto created by Google Service)" in this Firebase project's Google Cloud project >
 // APIs & Services > Credentials. Authorised JavaScript origins must include https://lturkeyfarmer.github.io .
 // Public identifier, not a secret. Empty = fall back to the Firebase popup.
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '481172829238-78smt3t8jrrmcjmsgvv69kclofina1r2.apps.googleusercontent.com';
 // Default colour timings for the pickup screen (admin can change them in Settings).
 export const DEFAULT_GREEN_MINS = 3;
 export const DEFAULT_AMBER_MINS = 5;
