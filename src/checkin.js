@@ -16,6 +16,10 @@ export function checkinView(ctx) {
   const qIn = h('input', { type: 'search', placeholder: 'Surname or first name', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go',
     oninput: () => { st.q = qIn.value; renderResults(); },
     onkeydown: (e) => { if (e.key === 'Enter') { const f = searchCustomers(customers, st.q); if (f.length === 1) { e.preventDefault(); pick(f[0]); } } } });
+  // No keyboard suggestions / autocorrect on typed lookups: a silently "corrected" reg or surname goes unnoticed.
+  // Set as attributes: Safari's autocorrect *property* is a boolean, so el.autocorrect = 'off' would turn it ON.
+  const noAssist = (el) => { el.setAttribute('autocorrect', 'off'); el.setAttribute('autocomplete', 'off'); el.setAttribute('spellcheck', 'false'); return el; };
+  noAssist(regIn); noAssist(qIn);
   const $send = () => sendBox.querySelector('button.send') || regIn;
   const results = h('div.results'), picked = h('div.picked'), sendBox = h('div.sendbox'), recent = h('div.list');
   const findCard = h('section.card', h('h2', '2. Customer'), qIn, h('button.link', { onclick: () => { manual = true; sel = null; renderPicked(); } }, 'Not on the list?'), results);
@@ -110,6 +114,7 @@ export function checkinView(ctx) {
     if (!sel && !manual) { renderSend(); return; }
     const bs = boxState();
     const addIn = h('input', { placeholder: 'Box no. (spare / extra)', inputMode: 'text', onkeydown: (e) => { if (e.key === 'Enter') { addBox(addIn.value); } } });
+    noAssist(addIn);
     const noteIn = showNote || st.note ? h('input', { placeholder: 'Note for pickup (e.g. Beef is under another name)', value: st.note, maxLength: 300, oninput: () => { st.note = noteIn.value; } }) : null;
     picked.append(h('section.card.selected',
       h('div.row.space', h('h2', '2. Customer'), h('button.link', { onclick: () => { sel = null; manual = false; renderPicked(); renderResults(); qIn.focus(); } }, 'Change')),

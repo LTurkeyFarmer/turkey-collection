@@ -130,6 +130,9 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - `h()` in `src/ui.js` sets text only (never innerHTML) — keep it that way: customer data is untrusted.
 - Startup Firestore reads must never fail silently: `loadFailed()` in `src/app.js` shows the error code + Try again
   / Sign out; a 20 s watchdog (`step` names where it stuck) catches reads that never answer. Added 19 Dec.
+- Check-in inputs (vehicle, name search, add box) have autocorrect/autocomplete/spellcheck off via `noAssist()` as
+  attributes (owner, 19 Dec). Never pass `autocorrect` through `h()` props: Safari's property is boolean, 'off' = on.
+  iOS may still show the predictive bar on some keyboards; it only inserts if tapped.
 - `.pickup.idle` is the whole pickup screen's no-cars state (blue border; the e2e test checks it). The empty-queue
   message box is `.empty` — never style `.idle` on its own or it hits the whole screen.
 - Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.
