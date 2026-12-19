@@ -37,7 +37,8 @@ export function parseCustomerRows(rows) {
     if (!r || r.every((c) => norm(c) === '')) return;
     const rowNo = hi + k + 2; // spreadsheet row number, 1-based
     const first = norm(r[cFirst]), surname = cSur >= 0 ? norm(r[cSur]) : '';
-    const items = boxCols.map((i) => r[i]).filter((v) => norm(v) !== '');
+    // A cell may hold several items ("35, 36" or "12 & Beef"): split on commas, & and /.
+    const items = boxCols.flatMap((i) => String(r[i] ?? '').split(/[,&/]+/)).filter((v) => norm(v) !== '');
     const boxes = items.filter(isNumberBox).map(boxKey);
     const extras = items.filter((v) => !isNumberBox(v)).map(niceExtra);
     const w = (c) => (c >= 0 && r[c] !== '' && r[c] != null && !isNaN(+r[c]) ? +r[c] : null);
@@ -63,20 +64,24 @@ export function parseCustomerRows(rows) {
 
 export const fullName = (c) => [c.first, c.surname].filter(Boolean).join(' ');
 
-/** Search for check-in: matches surname, first name, address, box number. Surname-starts-with ranks first. */
+/** Search for check-in: names first (surname, first name; surname-starts-with ranks first). Only if no name matches,
+ * falls back to the address (owner, 19 Dec). Box numbers are not searched. Results carry `byAddress` when found that way. */
 export function searchCustomers(customers, q) {
   const s = lc(q);
   if (!s) return [];
   const words = s.split(/\s+/);
   const scored = [];
   for (const c of customers) {
-    const hay = lc(`${c.first} ${c.surname} ${c.address} ${c.boxes.join(' ')} ${c.extras.join(' ')}`);
+    const hay = lc(`${c.first} ${c.surname}`);
     if (!words.every((w) => hay.includes(w))) continue;
     let score = 3;
     if (lc(c.surname).startsWith(words[0])) score = 0;
     else if (lc(c.first).startsWith(words[0])) score = 1;
-    else if (c.boxes.includes(boxKey(words[0]))) score = 0;
     scored.push([score, c]);
+  }
+  if (!scored.length) { // backup: address
+    for (const c of customers) if (c.address && words.every((w) => lc(c.address).includes(w))) scored.push([2, c]);
+    return scored.slice(0, 30).map((x) => ({ ...x[1], byAddress: true }));
   }
   return scored.sort((a, b) => a[0] - b[0] || lc(a[1].surname).localeCompare(lc(b[1].surname)) || lc(a[1].first).localeCompare(lc(b[1].first)))
     .slice(0, 30).map((x) => x[1]);

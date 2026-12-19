@@ -9,5 +9,5 @@ export function topbar(ctx, title, ...extra) {
     ...extra,
     ctx.nav(),
     ctx.signOut ? h('button.link', { onclick: ctx.signOut }, 'Sign out') : null,
-    demo ? h('span.demo-tag', 'DEMO') : null);
+    demo ? h('span.demo-tag', 'Demo') : null);
 }

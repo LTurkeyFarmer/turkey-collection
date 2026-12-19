@@ -6,12 +6,22 @@ Detail: `docs/HANDOVER.md` (records, data model, spec), `docs/SETUP.md` (owner's
 ## What it is
 Collection-day app for Lydiard Turkeys' Christmas turkey pickup (~600 boxes, mostly 1 per customer). Replaces the
 WhatsApp group between the gate and the pickup team:
-**Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…) → Enter →
-surname (first name / address / box no. for duplicates) → Enter picks a single match → boxes + extras (Beef, Lamb…)
-come from the sheet already ticked → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+**Check-in** (phone at the gate), minimal taps: type vehicle marker (free text: reg letters, Bike, Walk…; no placeholder text, owner's choice) → Enter →
+surname or first name (names only; address is a backup search used only when no name matches; box numbers not
+searched; address shown under results only when several share a name or it was found by address) → Enter picks a single match → all boxes + extras (Beef, Lamb…)
+on the order go (no untick: the gate never removes items, owner 19 Dec; boxes already collected/at pickup are left
+out automatically and marked in the order check) (several boxes + extras per customer: one item per
+"Box Number" column, or several in one cell split on `,` `&` `/`) → Enter / **Send to pickup**. Spare box / note tucked behind "Add a spare…".
+**Clear** (top right of the Vehicle card, away from Send) wipes vehicle, search and picked customer — for customers
+who park up and go to the shop before joining the queue.
+Picked customer shows an **order check**: box(es) + extras, turkey weight ordered / boxed (with "x kg under/over";
+weights are per spreadsheet row = per customer, not per box) and the boss's notes from the sheet's Notes / Note /
+Comments column (owner's sample sheet has no Notes column yet — add one and re-upload, before real check-ins).
+"Recent check-ins" lists only cars still waiting (and cancelled ones, to put back) — loaded cars drop off.
 **Pickup** (iPad, landscape): perspective queue — front car biggest ("NOW"), each next place smaller and narrower
-(scale 0.78ⁿ, up to 5 shown, `--s`/`--w` CSS vars, all sizes in em), full queue down the right. Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
-and the queue moves up; **Undo** bar for mistakes.
+(scale 0.78ⁿ, **3 shown**, off-centre to the right, `--s`/`--w` CSS vars, all sizes in em), full queue as small cards
+down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
+and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) for mistakes.
 **Admin** (Google sign-in; owner = first to claim): live dashboard (boxes due / collected / at pickup / remaining,
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, not-collected list + CSV), Log
 (fix any car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
@@ -39,9 +49,15 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - Security is all in `firestore.rules` (pickup may only mark done/undo; check-in may only create/cancel orders;
   customer data readable by staff only).
 - Branding: Lydiard Turkeys slate blue `#4A6580` (logo/icons copied from Farm Jobs). Status colours only for waits.
+- **Look** (19 Dec 2026, polished with unslop by Damir Sokolovsky, CC BY 4.0, credit kept in `style.css`): slate
+  is the one accent; neutral ramp + hairlines, no heavy shadows; radii 6/10/14/18 (`--r-*` vars); sentence-case
+  labels; line icons via `icon()` in `ui.js` (inline SVG built with createElementNS, no emoji); box numbers are kraft
+  box-label tags with a punched hole (`.chip.box`, `.pbox`) everywhere. Pickup keeps weights 700–800 on regs/boxes
+  on purpose (read from metres away). Test-mode hazard stripes kept on purpose. Owner tried a Gemini redesign and
+  preferred this one (Gemini version left on unpushed local branch only; brief pack: GEMINI-BRIEF).
 
 ## Run / test / deploy
-- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 7 tests).
+- `npm ci` · `npm run build` → `dist/` · `npm run test:unit` (parser/stats, 8 tests).
 - `npm run test:rules` — rules against the Firestore emulator (Java). Can't run in Claude's cloud workspace (emulator
   download blocked) — runs in GitHub Actions on every push (14 rule tests passed in CI, 19 Dec 2026).
 - `node tests/demo-e2e.mjs <outdir> [chrome path]` — builds nothing; serves `dist/`, clicks the full flow in demo mode
@@ -54,7 +70,8 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   Firestore → Rules → Publish. Say so explicitly whenever rules change.
 
 ## Current state (19 Dec 2026)
-- Code complete for v1; demo mode works. Collection day is around **Tue 22 Dec 2026**.
+- Code complete for v1; demo mode works. Restyle (Look, above) merged to main 19 Dec at the owner's request, before the
+  real-device test — check the iPad/phone screens on the real devices. Collection day is around **Tue 22 Dec 2026**.
 - Firebase project created and web config filled in `src/config.js` (19 Dec, from the owner's screenshot — if
   sign-in says "API key not valid", re-check the apiKey characters against the console).
   `GOOGLE_CLIENT_ID` set (19 Dec; client 481172829238-…, origin https://lturkeyfarmer.github.io added by owner).
@@ -73,7 +90,11 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   orders (`season == year`, ~600 docs, well inside 50k reads/day).
 - Box numbers are matched as text (`boxKey`): numbers are boxes, words in a box column are extras ("Beef").
   "Spare" rows = spare boxes, counted separately (owner: box numbers unique; spares shown separately).
-- Pickup shows customer name on every card (owner: name matters for Beef etc.); extras in purple.
+- Pickup shows the name **only when the car has extras** (Beef, Lamb…), as `SURNAME, First`; no addresses on pickup
+  (owner, 19 Dec). Check-in stores `customerName` as `Surname, First` from 19 Dec (older orders, manual names and
+  WhatsApp imports keep `First Surname`; pickup shows names without a comma as typed). Extras in purple. Notes show
+  on all 3 cards — check-in uses the note when an extra is under a different name to the order.
+- Pickup main area shows 3 cars (owner, 19 Dec), card base font 19px, offset right (`margin-left: (100% - w) * .75`).
 - Queue is strictly first-in order; any of the top three can be marked loaded. No reordering (so no drag UI needed).
 - Ownership handover by in-app offer + accept (owner's request: he tests/admins, then hands to the real owner,
   repeatable). Chosen over a code/link/email: nothing secret to leak or forward; identity = Google sign-in.
@@ -104,4 +125,6 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 - `h()` in `src/ui.js` sets text only (never innerHTML) — keep it that way: customer data is untrusted.
 - Startup Firestore reads must never fail silently: `loadFailed()` in `src/app.js` shows the error code + Try again
   / Sign out (added 19 Dec after the owner got stuck on "Loading…" after sign-in; cause not yet known).
+- `.pickup.idle` is the whole pickup screen's no-cars state (blue border; the e2e test checks it). The empty-queue
+  message box is `.empty` — never style `.idle` on its own or it hits the whole screen.
 - Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.

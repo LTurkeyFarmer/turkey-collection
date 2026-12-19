@@ -82,5 +82,15 @@ test('search: surname first, duplicates show both', () => {
   const r = searchCustomers(customers, 'smi');
   assert.equal(r.length, 2);
   assert.equal(searchCustomers(customers, 'smith john')[0].first, 'John');
-  assert.equal(searchCustomers(customers, '230')[0].surname, 'Davies');
+  assert.equal(searchCustomers(customers, '230').length, 0, 'box numbers are not searched');
+  const byAddr = searchCustomers(customers, 'saddleback');
+  assert.equal(byAddr[0].surname, 'Davies', 'address is the backup when no name matches');
+  assert.equal(byAddr[0].byAddress, true);
+  assert.ok(!searchCustomers(customers, 'smith')[0].byAddress, 'name matches win');
+});
+
+test('a cell can hold several boxes and extras ("35, 36" / "12 & Beef")', () => {
+  const { customers } = parseCustomerRows([['Name', 'Surname', 'Box Number', 'Box Number'], ['Pat', 'Lee', '35, 36', '12 & Beef']]);
+  assert.deepEqual(customers[0].boxes, ['35', '36', '12']);
+  assert.deepEqual(customers[0].extras, ['Beef']);
 });

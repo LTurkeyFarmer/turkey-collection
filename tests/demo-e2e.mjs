@@ -48,7 +48,7 @@ check(await ipad.locator('.slots .pcard:first-child .preg').textContent() === 'A
 await checkIn('KCF', 'carter');
 await checkIn('BAD', 'dyer');
 // one with Beef: find a customer with an extra
-await phone.fill('input.reg', 'GXD'); await phone.fill('input[type=search]', 'beef');
+await phone.fill('input.reg', 'GXD'); await phone.fill('input[type=search]', 'fisher'); // first Fisher has box 4 + Beef
 await phone.locator('button.result').first().click();
 await phone.locator('button.send').click(); await phone.waitForTimeout(200);
 await checkIn('BIKE', 'ellis');

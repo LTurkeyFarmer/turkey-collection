@@ -1,6 +1,6 @@
 import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, disableNetwork, enableNetwork } from 'firebase/firestore';
 import { db, configured, signIn, logOut, onUser, emulator, useGoogleButton, renderGoogleButton } from './fb.js';
-import { h, mount, toast, $ } from './ui.js';
+import { h, icon, mount, toast, $ } from './ui.js';
 import { acceptOwnership, declineOwnership } from './data-fire.js';
 import { demo, watchSettings } from './data.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
@@ -154,7 +154,7 @@ function offerOverlay(user, d) {
   const at = d.pendingAt?.toDate?.();
   if (at && Date.now() - at.getTime() > 7 * 86400000) return; // expired
   const box = h('div.overlay#offer', h('div.center',
-    h('div.big-emoji', '🔑'), h('h1', 'Become the owner?'),
+    h('div.big-icon', icon('key')), h('h1', 'Become the owner?'),
     h('p', `${d.ownerName || 'The current owner'} wants to hand Turkey Collection over to you (${user.displayName || 'this account'}).`),
     h('p.small', 'The owner is the top admin: uploads the customer list, lets staff in, and can hand ownership on later. Only accept if you expected this.'),
     h('button.big', { onclick: async (e) => {
