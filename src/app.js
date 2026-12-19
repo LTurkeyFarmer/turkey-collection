@@ -81,10 +81,15 @@ if (demo) {
         emulator && h('p.small', 'EMULATOR')));
       return;
     }
-    mount(screen('Loading…'));
+    let step = 'reading the app settings';
+    mount(screen('Loading…', h('p.small', `Version ${BUILD}`)));
+    // Watchdog: if no screen has replaced "Loading…" after 20 s, say where it got stuck.
+    const watchdog = setTimeout(() => loadFailed({ code: 'timeout', message: `No answer after 20 seconds while ${step}.` }), 20_000);
+    cleanup.push(() => clearTimeout(watchdog));
+    const ready = () => clearTimeout(watchdog);
     let settings;
     try { settings = await getDoc(doc(db, 'settings/app')); } catch (e) { loadFailed(e); return; }
-    if (!settings.exists()) return claimScreen(user);
+    if (!settings.exists()) { ready(); return claimScreen(user); }
     const wasOwner = settings.data().ownerUid === user.uid;
     // Live: reload if ownership moves to/from this person; show an ownership offer made to them.
     cleanup.push(onSnapshot(doc(db, 'settings/app'), (s2) => {
@@ -92,7 +97,9 @@ if (demo) {
       if ((d.ownerUid === user.uid) !== wasOwner) { location.reload(); return; }
       offerOverlay(user, d);
     }, () => {}));
-    if (wasOwner) { startRouting(user, 'admin'); return; }
+    const go = (role) => { step = 'opening the ' + (LABEL[role] || role) + ' screen'; try { startRouting(user, role); ready(); } catch (e) { loadFailed(e); } };
+    if (wasOwner) { go('admin'); return; }
+    step = 'checking your staff access';
     // Staff (live: approval, role change or removal applies straight away) or waiting to be let in.
     let shownRole = null;
     cleanup.push(onSnapshot(doc(db, 'staff', user.uid), async (s) => {
@@ -100,10 +107,12 @@ if (demo) {
       if (role === shownRole) return;
       if (shownRole) { location.reload(); return; }
       shownRole = role;
-      if (role) { startRouting(user, role); return; }
+      if (role) { go(role); return; }
+      step = 'sending your request to join';
       try {
         await setDoc(doc(db, 'requests', user.uid), { name: (user.displayName || 'New person').slice(0, 100), at: serverTimestamp() });
       } catch (e) { loadFailed(e); return; }
+      ready();
       mount(screen(`Hi ${user.displayName?.split(' ')[0] || 'there'}`,
         h('p', 'An admin needs to let you in and choose your job (check-in or pickup).'),
         h('p', 'Tell them you have signed in. This page changes by itself once they have.'),
@@ -114,15 +123,18 @@ if (demo) {
 
 // Never leave someone stuck on "Loading…": say what went wrong and give a way out.
 function loadFailed(e) {
+  cleanup.forEach((f) => f()); cleanup = [];
   const code = e?.code || '';
-  const why = code === 'permission-denied'
+  const why = code === 'timeout'
+    ? 'The database did not answer. Try again; if it keeps happening, send the Details line below.'
+    : code === 'permission-denied'
     ? 'The database refused access. The owner may need to publish the latest rules (Firebase console → Firestore → Rules → Publish).'
     : code === 'unavailable' || !navigator.onLine
       ? 'No connection to the database. Check signal or Wi-Fi, then try again.'
       : 'Something went wrong while loading.';
   mount(screen('Could not load',
     h('p', why),
-    h('p.small', `Details: ${code ? code + ' — ' : ''}${e?.message || e}`),
+    h('p.small', `Details: ${code ? code + ' — ' : ''}${e?.message || e} (version ${BUILD}, ${navigator.onLine ? 'online' : 'offline'})`),
     h('button.big', { onclick: () => location.reload() }, 'Try again'),
     h('button.link', { onclick: logOut }, 'Sign out')));
 }

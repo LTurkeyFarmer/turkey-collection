@@ -108,7 +108,10 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
 ## Open items
 - Setup reported done by owner 19 Dec (rules published, owner claimed, customers uploaded). Any future
   `firestore.rules` change must again be published in the console.
-- Owner stuck on "Loading…" after sign-in (19 Dec): new error screen will show the cause — get the Details line.
+- Owner stuck on "Loading…" after sign-in (19 Dec), not yet explained (signed-out load is fine). Loading now shows
+  the version and, after 20 s, a Details line naming the step it stuck on — get that line from the owner.
+- Check-in, 2nd car for a customer: extras are not sent (`pick()` in `checkin.js`) and, since the untick toggles went,
+  nothing on screen says so (order check still shows the extra). Mark them "already sent" or send them — owner to say.
 - Before the day: real-device rehearsal in test mode, then Admin → Settings → **Finish testing** (not confirmed).
 - Real-device test: iPad ping (needs the Start tap; iPad silent switch) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
@@ -124,7 +127,7 @@ weekday pickups bunch after work while weekend ones spread out. `seasons/{year}`
   the registry.
 - `h()` in `src/ui.js` sets text only (never innerHTML) — keep it that way: customer data is untrusted.
 - Startup Firestore reads must never fail silently: `loadFailed()` in `src/app.js` shows the error code + Try again
-  / Sign out (added 19 Dec after the owner got stuck on "Loading…" after sign-in; cause not yet known).
+  / Sign out; a 20 s watchdog (`step` names where it stuck) catches reads that never answer. Added 19 Dec.
 - `.pickup.idle` is the whole pickup screen's no-cars state (blue border; the e2e test checks it). The empty-queue
   message box is `.empty` — never style `.idle` on its own or it hits the whole screen.
 - Demo mode state is per browser (localStorage key `turkey-collection-demo`); "Reset demo data" in Settings.
