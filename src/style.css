@@ -308,3 +308,11 @@ button.send.alertbtn { background:var(--red); }
 .zoomlbl select { width:auto; padding:.2em .4em; font-size:1em; }
 @media (max-width: 760px) { .zoomlbl { display:none; } }
 label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } label.chk input { width:auto; margin:0; }
+/* Wide dashboard (owner 19 Dec): one 8-column grid so the chart row lines up with the tiles —
+   Boxes and Customers donuts 3 tiles wide each, Extras and spares 2 wide. Container query, so Zoom is respected. */
+.dash { container-type:inline-size; }
+@container (min-width: 1000px) {
+  .dash .tiles, .dash .donuts { grid-template-columns:repeat(8, minmax(0, 1fr)); }
+  .dash .donuts > :nth-child(1), .dash .donuts > :nth-child(2) { grid-column:span 3; }
+  .dash .donuts > :nth-child(3) { grid-column:span 2; }
+}

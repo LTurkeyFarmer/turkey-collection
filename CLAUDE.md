@@ -26,7 +26,7 @@ Tel / Contact Number; Email / E-mail; a number typed without spaces loses its 0 
 down the right (box/extra chips). Cards are filled with a light shade of their wait colour (`--green-bg` etc.). Pings on a new car. Border = wait time: blue idle, green < 3 min, amber 3–5, red 5+ (admin-settable). **Loaded ✓** logs it
 and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) for 12 s only — a wrong tap.
 **Admin** (Google sign-in; owner = first to claim; laptop: up to 1400px wide (owner: "be sensible"; spares list ≤720px) + **Zoom** 70–125% in the top bar,
-CSS `zoom`, per device `turkey-admin-zoom`): live dashboard (boxes due / collected / at pickup / remaining,
+CSS `zoom`, per device `turkey-admin-zoom`; ≥1000px the dashboard is one 8-column grid: donuts 3 tiles wide, Extras and spares 2): live dashboard (boxes due / collected / at pickup / remaining,
 spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
 **Mark contacted** ticks with time + who, Hide contacted, CSV — for the end-of-day-2 reminder round); donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
