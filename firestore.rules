@@ -101,8 +101,9 @@ service cloud.firestore {
         && request.resource.data.customerName is string && request.resource.data.customerName.size() <= 200
         && request.resource.data.note is string && request.resource.data.note.size() <= 300)
         // Admin: save a WhatsApp chat export as history (real, already collected, at the times in the chat).
+        // Tagged with the current test mode, so an import saved while testing is wiped by Finish testing.
         || (isAdmin() && request.resource.data.source == 'whatsapp' && request.resource.data.status == 'done'
-            && request.resource.data.test == false && request.resource.data.season is int
+            && request.resource.data.test == testMode() && request.resource.data.season is int
             && request.resource.data.checkinAt is timestamp && request.resource.data.checkinBy == request.auth.uid);
       allow update: if isAdmin()
         // Pickup: mark loaded...

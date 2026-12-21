@@ -100,12 +100,13 @@ export const finishTesting = async ({ customers = false, finish = true } = {}) =
   save(); return { orders: ids.length, chat, alerts: al.length, customers: cust };
 };
 export const loadHistory = async () => ({ orders: list().filter((o) => !o.test), seasons: state.seasons || {} });
-export const saveWhatsAppHistory = async (pickups) => {
+export const saveWhatsAppHistory = async (pickups, customers, user, testMode = false) => {
   const years = [...new Set(pickups.map((p) => p.at.getFullYear()))];
   let replaced = 0;
-  for (const [id, o] of Object.entries(state.orders)) if (o.source === 'whatsapp' && years.includes(o.season)) { delete state.orders[id]; replaced++; }
-  for (const p of pickups) state.orders[newId()] = { season: p.at.getFullYear(), test: false, source: 'whatsapp', status: 'done', reg: p.reg || '?',
-    customerId: p.customerIds[0] || null, customerName: '', boxes: p.boxes, spareBoxes: p.spareBoxes, extras: p.extras.map((e) => e.item), note: p.text, checkinAt: p.at.getTime(), doneAt: null };
+  for (const [id, o] of Object.entries(state.orders)) if (o.source === 'whatsapp' && years.includes(o.season) && !!o.test === !!testMode) { delete state.orders[id]; replaced++; }
+  for (const p of pickups) state.orders[newId()] = { season: p.at.getFullYear(), test: !!testMode, source: 'whatsapp', status: 'done', reg: p.reg || '?',
+    customerId: p.customerIds[0] || null, customerIds: p.customerIds, extraOwners: p.extras.map((e) => e.customerId || null),
+    customerName: p.customerIds.map((id) => { const c = (customers || []).find((x) => x.id === id); return c ? [c.first, c.surname].filter(Boolean).join(' ') : ''; }).join(' & '), boxes: p.boxes, spareBoxes: p.spareBoxes, extras: p.extras.map((e) => e.item), note: p.text, checkinAt: p.at.getTime(), doneAt: null };
   save(); return { saved: pickups.length, replaced, years };
 };
 export const watchStaff = (cb) => on(() => cb(Object.entries(state.staff).map(([id, s]) => ({ id, ...s }))));

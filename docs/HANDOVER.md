@@ -22,7 +22,7 @@
 - `seasons/{year}`: `year`, `customers`, `boxesDue`, `spares`, `extras {Beef: n}`, `fileName`, `uploadedAt` (written on upload).
 - `orders/{auto}`: `season` (year, int), `test` (bool), `source` ('whatsapp' for imported history, else absent), `reg`, `customerId`, `customerName`, `address`, `boxes[]`, `spareBoxes[]`, `extras[]`, `note`,
   `status` ('queued' → 'done' | 'cancelled'), `checkinAt`, `checkinBy`, `checkinName`, `doneAt`, `doneBy`,
-  `doneName`, `cancelledAt`, `cancelledBy`, `disputes[]` ({returned, given, note, at, by, name}; admin only, on loaded orders: Loaded is final, a wrong box swapped later is recorded here — the returned box was never marked collected, so stock is already right).
+  `doneName`, `cancelledAt`, `cancelledBy`, WhatsApp imports also `source`, `customerIds[]` (every customer in the message), `extraOwners[]` (customer id per extra), `disputes[]` ({returned, given, note, at, by, name}; admin only, on loaded orders: Loaded is final, a wrong box swapped later is recorded here — the returned box was never marked collected, so stock is already right).
 - `alerts/{auto}`: `kind` ('notOnList'), `name`, `reg`, `by`, `byName`, `at`, `status` ('open' → 'done'), `doneBy`, `doneName`, `doneAt`.
 - `chat/{auto}`: `text` (≤300), `uid`, `name`, `at` — team chat tab; the app shows today's only (old ones stay until an admin deletes them).
 

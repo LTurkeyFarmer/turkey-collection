@@ -222,20 +222,21 @@ export function adminView(ctx) {
     const issues = r ? r.pickups.filter((p) => p.issues.length) : [];
     return h('div',
       h('section.card', h('h3', 'Import a WhatsApp chat export'),
-        h('p.small', 'The fallback if the group chat was used instead of this app. In WhatsApp on a phone: open the group → tap its name → Export chat → Without media. Send the .zip here. Nothing is saved — it only builds the stats below from the current customer list.'),
+        h('p.small', 'The fallback if the group chat was used instead of this app. In WhatsApp on a phone: open the group → tap its name → Export chat → Without media. Send the .zip here. First it only shows the stats below; nothing changes until you press Save.'),
         input),
       r && h('div',
         h('p', h('b', r.name), `: ${plural(r.pickups.length, 'message')} read.`),
         issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
           h('table.tbl', h('tbody', issues.map((p) => h('tr', h('td', fmtTime(p.at, true)), h('td', p.text), h('td', p.issues.join('; '))))))) : h('p', '✓ Every message understood.'),
         dashboard(r.stats, { live: false, title: 'From the WhatsApp export' }),
-        h('section.card', h('h3', 'Keep this as history'),
-          h('p.small', `Saves these ${r.pickups.length} pickups as real ${[...new Set(r.pickups.map((p) => p.at.getFullYear()))].join(', ')} data, so the Years tab can compare it with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
+        h('section.card', h('h3', 'Count these as collected'),
+          h('p.small', `Saves these ${r.pickups.length} pickups as collected: their boxes and extras come off the live dashboard totals, their customers are ticked off (and drop out of check-in search and the Not yet collected list), and the Years tab can compare them with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
+          settings?.testMode ? h('p.warnbox', 'Test mode is on: this is saved as test data, so Finish testing deletes it.') : null,
           h('button', { onclick: async () => {
-            if (!confirm(`Save ${r.pickups.length} pickups as history?`)) return;
-            try { const x = await saveWhatsAppHistory(r.pickups, customers, ctx.user); history = null; toast(`Saved ${x.saved}${x.replaced ? `, replaced ${x.replaced}` : ''}`); }
+            if (!confirm(`Count ${r.pickups.length} pickups as collected${settings?.testMode ? ' (test data)' : ''}?`)) return;
+            try { const x = await saveWhatsAppHistory(r.pickups, customers, ctx.user, !!settings?.testMode); history = null; toast(`Saved ${x.saved}${x.replaced ? `, replaced ${x.replaced}` : ''} — see the Dashboard`, 5000); }
             catch (e) { toast('Not saved: ' + e.message, 6000); }
-          } }, 'Save as history')),
+          } }, 'Save — count as collected')),
         h('button.ghost', { onclick: () => download('whatsapp-pickups.csv', toCSV([['Time', 'Vehicle', 'Boxes', 'Spare boxes', 'Extras', 'Customers', 'Message', 'Problems'],
           ...r.pickups.map((p) => [p.at.toLocaleString('en-GB'), p.reg, p.boxes.join(' '), p.spareBoxes.join(' '), p.extras.map((e) => e.item).join(' '),
             p.customerIds.map((id) => fullName(customers.find((c) => c.id === id) || {})).join('; '), p.text, p.issues.join('; ')])])) }, 'Download as CSV')));

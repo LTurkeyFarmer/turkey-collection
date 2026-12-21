@@ -130,11 +130,16 @@ test('test mode: check-ins must carry the current test flag; admins switch it', 
   await assertFails(addDoc(collection(as('chk'), 'orders'), order('chk', { season: '2026', test: false })));
 });
 
-test('WhatsApp history: admins only, real, past times allowed', async () => {
-  const wa = (uid, extra = {}) => ({ season: 2025, test: false, source: 'whatsapp', status: 'done', reg: 'ATC', customerId: null, customerName: '', address: '',
+test('WhatsApp import: admins only, tagged with the current test mode, past times allowed', async () => {
+  const wa = (uid, extra = {}) => ({ season: 2025, test: true, source: 'whatsapp', status: 'done', reg: 'ATC', customerId: null, customerName: '', address: '',
     boxes: ['1'], spareBoxes: [], extras: [], note: 'ATC 1', checkinAt: new Date(2025, 11, 21, 10), doneAt: null, checkinBy: uid, checkinName: 'WhatsApp import', ...extra });
-  await assertSucceeds(addDoc(collection(as('adm'), 'orders'), wa('adm')));
+  // seed has test mode ON: an import is test data
+  await assertSucceeds(addDoc(collection(as('adm'), 'orders'), wa('adm', { customerIds: ['r2', 'r3'], extraOwners: ['r3'] })));
   await assertFails(addDoc(collection(as('chk'), 'orders'), wa('chk')));
+  await assertFails(addDoc(collection(as('adm'), 'orders'), wa('adm', { test: false })));
+  // test mode OFF: only real
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'settings/app'), { testMode: false }));
+  await assertSucceeds(addDoc(collection(as('adm'), 'orders'), wa('adm', { test: false })));
   await assertFails(addDoc(collection(as('adm'), 'orders'), wa('adm', { test: true })));
   await assertSucceeds(getDocs(query(collection(as('adm'), 'orders'), where('test', '==', false))));
 });

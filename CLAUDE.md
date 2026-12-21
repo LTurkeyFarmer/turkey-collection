@@ -47,7 +47,10 @@ Check-in can no longer send a typed name to pickup. App text says "check-in", ne
 count on other devices (unseen = newer than this device's `turkey-chat-seen`). Today's messages only, `chat/{id}`
 {text ≤300, uid, name, at}; staff post as themselves, admins delete. For "who wants a cuppa", never for cars.
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
-uploaded in Admin → WhatsApp import gives the same dashboard; "Save as history" stores it as that year's real data.
+uploaded in Admin → WhatsApp import previews the stats; **Save — count as collected** stores one done order per message
+(`source: 'whatsapp'`, `customerIds[]`, `extraOwners[]`, `test` = current mode — rules require it, owner must publish
+rules after 21 Dec change) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
+re-saving the same year (same mode) replaces the earlier import; Finish testing deletes a test-mode import.
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
 orders. Settings → **Wipe test data** (stay in test mode) / **Finish testing** (wipe + off), type DELETE: deletes
 `test == true` orders, today's chat + alerts, and (ticked by default) the customer list + this year's `seasons` doc —

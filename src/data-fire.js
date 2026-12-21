@@ -145,18 +145,22 @@ export async function loadHistory() {
   return { orders: sortOrders(docsOf(o)), seasons: Object.fromEntries(se.docs.map((d) => [d.id, d.data()])) };
 }
 /** Save a WhatsApp export as that year's history (replaces an earlier import for the same year). */
-export async function saveWhatsAppHistory(pickups, customers, user) {
+// Saved as collected orders, so they count on the live dashboard (boxes off the totals, customers ticked, hidden from
+// check-in search). Tagged with the current test mode: an import saved while testing is wiped by Finish testing.
+// One order per message (= per car); every customer and extra owner is kept (customerIds, extraOwners).
+export async function saveWhatsAppHistory(pickups, customers, user, testMode = false) {
   const years = [...new Set(pickups.map((p) => p.at.getFullYear()))];
   const old = await getDocs(query(collection(db, 'orders'), where('source', '==', 'whatsapp')));
-  const gone = old.docs.filter((d) => years.includes(d.data().season));
+  const gone = old.docs.filter((d) => years.includes(d.data().season) && !!d.data().test === !!testMode);
   for (let i = 0; i < gone.length; i += 400) { const b = writeBatch(db); gone.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
   const name = (id) => { const c = customers.find((x) => x.id === id); return c ? [c.first, c.surname].filter(Boolean).join(' ') : ''; };
   for (let i = 0; i < pickups.length; i += 400) {
     const b = writeBatch(db);
     for (const p of pickups.slice(i, i + 400)) {
       b.set(doc(collection(db, 'orders')), {
-        season: p.at.getFullYear(), test: false, source: 'whatsapp', status: 'done',
-        reg: (p.reg || '?').slice(0, 12), customerId: p.customerIds[0] || null,
+        season: p.at.getFullYear(), test: !!testMode, source: 'whatsapp', status: 'done',
+        reg: (p.reg || '?').slice(0, 12), customerId: p.customerIds[0] || null, customerIds: p.customerIds.slice(0, 30),
+        extraOwners: p.extras.map((e) => e.customerId || null).slice(0, 10),
         customerName: p.customerIds.map(name).join(' & ').slice(0, 200), address: '',
         boxes: p.boxes.slice(0, 30), spareBoxes: p.spareBoxes.slice(0, 30), extras: p.extras.map((e) => e.item).slice(0, 10),
         note: p.text.slice(0, 300), checkinAt: Timestamp.fromDate(p.at), doneAt: null,
@@ -172,8 +176,8 @@ export async function saveWhatsAppHistory(pickups, customers, user) {
 export const orderToPickup = (o) => ({
   at: asDate(o.checkinAt), doneAt: asDate(o.doneAt), status: o.status, reg: o.reg,
   boxes: o.boxes || [], spareBoxes: o.spareBoxes || [],
-  extras: (o.extras || []).map((item) => ({ item, customerId: o.customerId })),
-  customerIds: o.customerId ? [o.customerId] : [],
+  extras: (o.extras || []).map((item, i) => ({ item, customerId: o.extraOwners?.[i] ?? o.customerId })),
+  customerIds: o.customerIds?.length ? o.customerIds : o.customerId ? [o.customerId] : [],
 });
 
 /* People */

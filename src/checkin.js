@@ -33,7 +33,7 @@ export function checkinView(ctx) {
     }
     return m;
   };
-  const custOrders = (c) => orders.filter((o) => o.customerId === c.id && o.status !== 'cancelled');
+  const custOrders = (c) => orders.filter((o) => (o.customerId === c.id || o.customerIds?.includes(c.id)) && o.status !== 'cancelled');
   // Search hides customers whose whole order has already been through check-in (collected or at pickup): the space
   // is for people still to come (owner, 19 Dec). A returning customer isn't found → "Not on the list?" alerts admin.
   const findable = (q) => { const bs = boxState(); return searchCustomers(customers, q).filter((c) => !(custOrders(c).length && c.boxes.every((b) => bs.has(b)))); };
