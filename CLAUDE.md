@@ -141,6 +141,8 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
 - Firestore location is permanent (europe-west2). Don't enable Blaze/Storage (owner requires £0).
 - `firestore.rules` change ≠ live until published in the console.
 - `src/config.js` values are public — fine to commit. Never commit secrets or email addresses (here or registry).
+- Motion (owner 21 Dec): `pop()` badge pop on chat badge / Staff dot / admin alert badges; `odometer(key, value)` rolls
+  dashboard tile + legend numbers when they change, then settles to plain text after 1 s (tests read textContent). Both off for reduce-motion.
 - `h()` in `src/ui.js` sets text only (never innerHTML) — keep it that way: customer data is untrusted.
 - Startup Firestore reads must never fail silently: `loadFailed()` in `src/app.js` shows the error code + Try again
   / Sign out; a 20 s watchdog (`step` names where it stuck) catches reads that never answer. Added 19 Dec.

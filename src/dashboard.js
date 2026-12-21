@@ -1,12 +1,15 @@
 // Dashboard: the same view for live orders and for an imported WhatsApp export (both become "pickups").
-import { h, fmtTime, fmtDur, download, plural, asDate } from './ui.js';
+import { h, fmtTime, fmtDur, download, plural, asDate, odometer } from './ui.js';
 import { fullName, toCSV, searchCustomers } from './parse.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel', label), h('div.tvalue', value), sub ? h('div.tsub', sub) : null);
+// Tile values roll like an odometer when they change (owner 21 Dec). Keyed by dashboard title + label.
+let odoScope = '';
+const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel', label), h('div.tvalue', odometer(`${odoScope}|${label}`, value)), sub ? h('div.tsub', sub) : null);
 
 export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
   const s = stats;
+  odoScope = title;
   return h('div.dash',
     title && h('h2', title),
     h('div.tiles',
@@ -90,7 +93,7 @@ function donut(title, parts, unit) {
   svg.append(svgEl('text', { x: 50, y: 49, class: 'dtotal' }, total));
   svg.append(svgEl('text', { x: 50, y: 62, class: 'dunit' }, unit));
   return h('div.donutcard', h('h3', title), h('div.donutrow', svg,
-    h('ul.dlegend', parts.map((p) => h('li', h('span.sw.' + p.cls), h('span.dl', p.label), h('b', p.value), h('span.small', ` ${pct(p.value, total)}%`))))));
+    h('ul.dlegend', parts.map((p) => h('li', h('span.sw.' + p.cls), h('span.dl', p.label), h('b', odometer(`${odoScope}|${title}|${p.label}`, p.value)), h('span.small', ` ${pct(p.value, total)}%`))))));
 }
 
 // Extras (Beef, Lamb…) and spare boxes: gone out of due, one bar each.

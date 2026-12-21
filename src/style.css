@@ -331,3 +331,12 @@ label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } l
 .pickup .reveal.in { opacity:1; transform:none;
   transition:opacity .4s var(--ease) var(--d, 0ms), transform .4s var(--ease) var(--d, 0ms), border-color .3s var(--ease), background-color .3s var(--ease); }
 @media (prefers-reduced-motion: reduce) { .pickup .reveal { opacity:1; transform:none; transition:none; } }
+/* Badge pop (alerts, staff requests, chat) and number odometer (dashboard totals) — ui.js pop() / odometer(). */
+.pop { animation:badgepop .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes badgepop { 0% { transform:scale(.3); } 60% { transform:scale(1.25); } 100% { transform:scale(1); } }
+.odo { display:inline-flex; align-items:flex-start; white-space:pre; }
+.odo-col { display:inline-block; height:1.2em; line-height:1.2em; overflow:hidden; vertical-align:top; }
+.odo-strip { display:flex; flex-direction:column; transition:transform .8s cubic-bezier(.2, .8, .2, 1); }
+.odo-strip > span { height:1.2em; }
+.abadge { flex:none; display:inline-grid; place-items:center; min-width:1.8em; height:1.8em; padding:0 .4em; border-radius:99px; background:#fff; color:var(--red); font-weight:800; }
+@media (prefers-reduced-motion: reduce) { .pop { animation:none; } .odo-strip { transition:none; } }

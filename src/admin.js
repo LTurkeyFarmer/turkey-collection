@@ -1,5 +1,5 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
-import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary } from './ui.js';
+import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary, pop } from './ui.js';
 import {
   demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
@@ -29,9 +29,12 @@ export function adminView(ctx) {
   const applyZoom = () => { root.style.zoom = zoomNow() === 100 ? '' : String(zoomNow() / 100); };
   applyZoom();
 
+  let lastReqs = 0;
   function renderTabs() {
     tabs.replaceChildren(...TABS.map(([k, label]) => h('button' + (k === tab ? '.on' : ''), { onclick: () => { tab = k; sessionStorage.setItem('adminTab', k); render(); } },
       label, k === 'staff' && requests.length ? h('span.dot', requests.length) : null)));
+    if (requests.length > lastReqs) pop(tabs.querySelector('.dot'));
+    lastReqs = requests.length;
   }
   function render() {
     renderTabs();

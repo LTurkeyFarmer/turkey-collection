@@ -69,3 +69,40 @@ export function orderSummary(o) {
     boxes.length ? `${boxes.length === 1 ? 'Box' : 'Boxes'}: ${boxes.join(', ')}` : '',
     (o.extras || []).length ? `Extras: ${o.extras.join(', ')}` : ''].filter(Boolean).join('\n');
 }
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Badge pop: replay a short scale-up bounce on a badge when its count goes up (CSS .pop). */
+export function pop(el) {
+  if (!el || reducedMotion()) return;
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+
+/** Number odometer: when the value under `key` changes, its digits roll from the old value to the new one.
+ * Non-digits (" / ", "left", ":") stay as text. Settles to plain text afterwards so copy/paste and textContent read
+ * normally. A re-render during the roll restarts it from the same old value. */
+const odoPrev = new Map();
+export function odometer(key, value) {
+  const text = String(value);
+  const now = Date.now(), rec = odoPrev.get(key);
+  let from = null;
+  if (rec && rec.text !== text) from = rec.text;
+  else if (rec && rec.text === text && rec.from != null && now - rec.at < 900) from = rec.from;
+  odoPrev.set(key, from != null ? { text, from, at: rec.text !== text ? now : rec.at } : { text, from: null, at: 0 });
+  const wrap = h('span.odo', { 'aria-label': text });
+  if (from == null || reducedMotion()) { wrap.textContent = text; return wrap; }
+  const old = from.padStart(text.length).slice(-text.length);
+  const strips = [];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (!/\d/.test(ch)) { wrap.append(document.createTextNode(ch)); continue; }
+    const start = /\d/.test(old[i]) ? +old[i] : 0;
+    const strip = h('span.odo-strip', ...'0123456789'.split('').map((d) => h('span', d)));
+    strip.style.transform = `translateY(${-start * 1.2}em)`;
+    wrap.append(h('span.odo-col', { 'aria-hidden': 'true' }, strip));
+    strips.push([strip, +ch]);
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => strips.forEach(([s, d]) => { s.style.transform = `translateY(${-d * 1.2}em)`; })));
+  setTimeout(() => { if (wrap.isConnected) wrap.textContent = text; }, 1000);
+  return wrap;
+}

@@ -1,6 +1,6 @@
 // Admin alert banner: "Customer not on the list" raised by check-in (which can't fix it). Shown across the top of
 // every screen an admin has open, with a ping, until an admin taps "Dealt with". Deliberately big — not the chat.
-import { h, toast, fmtTime } from './ui.js';
+import { h, toast, fmtTime, pop } from './ui.js';
 import { watchOpenAlerts, resolveAlert } from './data.js';
 
 export function mountAdminAlerts(user) {
@@ -21,11 +21,14 @@ export function mountAdminAlerts(user) {
     });
   }
   const baseTitle = document.title;
+  const seenAlerts = new Set();
   function render() {
     bar.hidden = !alerts.length;
     document.body.classList.toggle('has-alerts', alerts.length > 0);
     document.title = alerts.length ? `(${alerts.length}) Not on the list — ${baseTitle}` : baseTitle;
-    bar.replaceChildren(...alerts.map((a) => h('div.alertrow',
+    const fresh = [];
+    bar.replaceChildren(...alerts.map((a, i) => h('div.alertrow',
+      (() => { const b = h('span.abadge', String(i + 1)); if (!seenAlerts.has(a.id)) { seenAlerts.add(a.id); fresh.push(b); } return b; })(),
       h('div.alerttext',
         h('b', 'Customer not on the list: '), h('span.alertname', a.name), a.reg ? [' · vehicle ', h('b.regtag', a.reg)] : null,
         h('div.small', `From check-in${a.byName ? ' (' + a.byName.split(' ')[0] + ')' : ''} at ${fmtTime(a.at)}. Assign them a spare, or tell check-in what to do.`)),
@@ -33,6 +36,7 @@ export function mountAdminAlerts(user) {
         e.currentTarget.disabled = true;
         try { await resolveAlert(a.id, user); } catch (x) { toast('Not saved: ' + x.message, 5000); e.currentTarget.disabled = false; }
       } }, 'Dealt with'))));
+    fresh.forEach(pop);
     document.body.style.setProperty('--alertbar-h', alerts.length ? bar.offsetHeight + 'px' : '0px');
   }
   let off = () => {};

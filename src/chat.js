@@ -1,7 +1,7 @@
 // Team chat: a small tab on the left edge of every screen (check-in, pickup, admin). Tap to open, type, send; it
 // closes again after sending. The tab flashes on other screens when someone else has posted. Today's messages only.
 // For casual messages ("who wants a cuppa?") — cars still go through check-in, never through chat.
-import { h, icon, toast, fmtTime, asDate } from './ui.js';
+import { h, icon, toast, fmtTime, asDate, pop } from './ui.js';
 import { demo, watchChat, sendChat } from './data.js';
 
 const SEEN = 'turkey-chat-seen'; // per device: time of the newest message this person has looked at
@@ -19,6 +19,7 @@ export function mountChat(user) {
   const unread = () => msgs.filter((m) => m.uid !== user.uid && time(m) > seenAt()).length;
 
   const badge = h('span.chat-badge');
+  let lastN = 0;
   const tab = h('button.chat-tab', { 'aria-label': 'Team chat', onclick: () => toggle() }, icon('chat'), h('span.chat-tablabel', 'Chat'), badge);
   const list = h('div.chat-list');
   const input = h('input.chat-input', { placeholder: 'Message the team', maxLength: 300, autocomplete: 'off', enterKeyHint: 'send',
@@ -39,6 +40,8 @@ export function mountChat(user) {
     if (open) list.scrollTop = list.scrollHeight;
     if (open) markSeen();
     const n = unread();
+    if (n > lastN) pop(badge);
+    lastN = n;
     badge.textContent = n ? String(n) : '';
     tab.classList.toggle('flash', n > 0 && !open);
   }
