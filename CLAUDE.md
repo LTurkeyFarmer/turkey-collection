@@ -56,11 +56,8 @@ orders. Settings → **Wipe test data** (stay in test mode) / **Finish testing**
 `test == true` orders, today's chat + alerts, and (ticked by default) the customer list + this year's `seasons` doc —
 real check-ins and other years kept. **Turn test mode on** needs typing TEST and warns never during a live day; if real
 check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to rehearse.
-**Years**: every order carries `season` (year). Pickup days = distinct check-in dates within a year, in order (Day 1,
-Day 2…), because the dates move each year; each day is labelled with its weekday and Weekday/Weekend, and a
-"Weekday vs weekend" profile (share of the day's cars per 15 min, averaged per day type) tests the owner's idea that
-weekday pickups bunch after work while weekend ones spread out. `seasons/{year}` keeps boxes due / customers.
-
+**Years**: every order carries `season`; Day 1/Day 2… = distinct check-in dates per year; weekday-vs-weekend profile
+(owner's idea: weekday pickups bunch after work). Detail in `docs/HANDOVER.md` → Years.
 ## Stack (copied from Farm Jobs, `LTurkeyFarmer/todolist`)
 - Static site, vanilla JS modules bundled with esbuild (`build.mjs`, code-split) → `dist/` → **GitHub Pages**:
   https://lturkeyfarmer.github.io/turkey-collection/ (`.github/workflows/deploy.yml`).

@@ -61,3 +61,10 @@ iPhone export `_chat.txt` inside the zip: `[19/12/2026, 06:35:33] David: ATC 45`
 `at >= today 00:00`, and if `customers` the whole `customers` collection + `seasons/<this year>`; `finish` turns test
 mode off. Uses existing admin delete rights — no rule change. The customer list has no test flag, so the checkbox
 decides; uploading the real list afterwards is the owner's job (warned in the confirm).
+
+## Years (moved from CLAUDE.md, 21 Dec)
+every order carries `season` (year). Pickup days = distinct check-in dates within a year, in order (Day 1,
+Day 2…), because the dates move each year; each day is labelled with its weekday and Weekday/Weekend, and a
+"Weekday vs weekend" profile (share of the day's cars per 15 min, averaged per day type) tests the owner's idea that
+weekday pickups bunch after work while weekend ones spread out. `seasons/{year}` keeps boxes due / customers.
+
