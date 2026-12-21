@@ -21,6 +21,10 @@ export function pickupView(ctx) {
 
   // Perspective queue: each place back is smaller and narrower, like looking down a lane of cars.
   const SHOW = 3, SHRINK = 0.78;
+  const seenMain = new Set(), seenSide = new Set();
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    entries.filter((e) => e.isIntersecting).forEach((e, k) => { e.target.style.setProperty('--d', `${k * 60}ms`); e.target.classList.add('in'); io.unobserve(e.target); });
+  }, { root: side, threshold: 0.15 }) : null;
   function card(o, i) {
     const extras = o.extras || [], sc = SHRINK ** i;
     return h('div.pcard', { dataset: { id: o.id }, style: `--s:${sc.toFixed(3)};--w:${(100 - i * 12).toFixed(0)}%;z-index:${SHOW - i}` },
@@ -52,7 +56,26 @@ export function pickupView(ctx) {
           (o.extras || []).map((e) => h('span.chip.extra', e))))) : [h('p.hint', 'Empty')]),
       recentDone.length ? h('div.recent', h('h2', 'Just loaded'), recentDone.slice(0, 5).map((r) => h('div.qrow.doneRow',
         h('b.qreg', r.reg), h('span.qitems', fmtTime(r.at))))) : null].filter(Boolean));
+    reveal(main.querySelectorAll('.pcard'), seenMain, false);
+    reveal(side.querySelectorAll('.qrow[data-id]'), seenSide, true);
     tick();
+  }
+
+  // Scroll reveal, staggered (owner 21 Dec): a card fades/slides in the first time it appears — on opening the screen,
+  // or when a new car arrives — one after another. Cards already shown never re-animate when the queue moves up.
+  // Queue rows below the fold of the side list reveal as they scroll into view. Off for "reduce motion" (CSS).
+  function reveal(els, seen, onScroll) {
+    const ids = new Set(); let k = 0;
+    for (const el of els) {
+      const id = el.dataset.id; ids.add(id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      el.classList.add('reveal');
+      if (onScroll && io) { io.observe(el); continue; }
+      el.style.setProperty('--d', `${k++ * 90}ms`);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+    }
+    for (const id of seen) if (!ids.has(id)) seen.delete(id);
   }
 
   // Every second: timers and colours only (no rebuild, so taps are never lost).

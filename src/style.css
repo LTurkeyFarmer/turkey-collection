@@ -326,3 +326,8 @@ label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } l
   .dash .donuts > :nth-child(3) { display:flex; flex-direction:column; }
   .dash .donuts > :nth-child(3) .ibars { flex:1; justify-content:space-evenly; font-size:1.08em; }
 }
+/* Pickup: staggered scroll reveal for new cards and queue rows (pickup.js reveal()). */
+.pickup .reveal { opacity:0; transform:translateY(16px); }
+.pickup .reveal.in { opacity:1; transform:none;
+  transition:opacity .4s var(--ease) var(--d, 0ms), transform .4s var(--ease) var(--d, 0ms), border-color .3s var(--ease), background-color .3s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .pickup .reveal { opacity:1; transform:none; transition:none; } }
