@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares , rematch, hasItems, msgKey } from "../src/parse.js";
+import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares , rematch, hasItems, msgKey, matchFixes } from "../src/parse.js";
 
 // Same shape as the owner's sample spreadsheet (Dec 2026), plus test boxes used in the sample chat.
 const rows = [
@@ -186,4 +186,16 @@ test('msgKey: same message, same key; any change, new key', () => {
   assert.notEqual(msgKey(m), msgKey({ ...m, text: 'All done' }));
   assert.notEqual(msgKey(m), msgKey({ ...m, at: new Date(+m.at + 1000) }));
   assert.match(msgKey(m), /^m[0-9a-z]+$/);
+});
+
+test('matchFixes: a correction follows a message edited in WhatsApp (same time + sender)', () => {
+  const at = new Date(2026, 11, 22, 11, 2, 43);
+  const before = [{ at, sender: 'Al', text: 'Peter Gray on his way, no turkey just beef' }];
+  const saved = { [msgKey(before[0])]: { text: 'GRAY beef', at: +at, sender: 'Al', orig: before[0].text } };
+  assert.deepEqual(matchFixes(before, saved), { fixes: { 0: saved[msgKey(before[0])] }, moved: {} });
+  const after = [{ at, sender: 'Al', text: 'Peter Gray on his way, beef only' }];
+  const m = matchFixes(after, saved);
+  assert.equal(m.fixes[0].text, 'GRAY beef'); assert.equal(m.moved[0], before[0].text);
+  const two = [...after, { at, sender: 'Al', text: 'another one same second' }];
+  assert.deepEqual(matchFixes(two, saved).fixes, {}, 'ambiguous: not applied');
 });

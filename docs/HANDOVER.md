@@ -41,7 +41,9 @@ text, this import only), **OK as is** (count what was found), **Not a pickup** (
 Corrections are **remembered** (owner 22 Dec) in `seasons/wa-fixes-<year>[-test]` → `fixes: { <msgKey>: {text|skip|ok} }`,
 keyed by `msgKey()` (hash of time + sender + original text), saved the moment they're made and applied to every later
 upload of the export (a longer export keeps them; new messages are checked as normal). Finish testing deletes the `-test` doc.
-In the preview they become `fixes[n]` for `pickupsFromChat()`. WhatsApp tags like `<This message was edited>` are stripped;
+Each fix also stores `at`, `sender`, `orig`: if the sender later **edits the message in WhatsApp** (text, so key, changes),
+`matchFixes()` moves the correction onto it when exactly one message has that time + sender (ambiguous → not applied), and
+the preview lists those ("Was / Now / Read as", Forget correction). In the preview they become `fixes[n]` for `pickupsFromChat()`. WhatsApp tags like `<This message was edited>` are stripped;
 system lines ("created this group", "left") are dropped only when they have no digits. Extra words don't flag a message
 that has box numbers; extras-only messages with a sentence ("Peter Gray on his way… beef") are flagged.
 Import **without a customer list** (owner 22 Dec): nothing is flagged "not on the list"; saved orders keep the box

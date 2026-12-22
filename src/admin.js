@@ -4,7 +4,7 @@ import {
   demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, loadWaFixes, saveWaFix, orderToPickup,
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
-import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, hasItems, msgKey, toCSV, fullName } from './parse.js';
+import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, hasItems, msgKey, matchFixes, toCSV, fullName } from './parse.js';
 const parseWhatsAppText = (txt, n) => parseWhatsApp(txt)[n]?.text || '';
 import { dashboard, yearsView, slotMins } from './dashboard.js';
 import { topbar } from './chrome.js';
@@ -230,16 +230,20 @@ export function adminView(ctx) {
         const year = years.length ? Math.max(...years) : new Date().getFullYear(), test = !!settings?.testMode;
         const saved = await loadWaFixes(year, test);
         const keys = msgs.map(msgKey);
-        waResult = { name: f.name, txt, keys, year, test, saved, remembered: keys.filter((k) => saved[k]).length };
+        waResult = { name: f.name, txt, msgs, keys, year, test, saved };
       } catch (e) { toast(e.message, 6000); }
       render();
     } });
-    const fixesByN = waResult ? Object.fromEntries(waResult.keys.map((k, n) => [n, waResult.saved[k]]).filter(([, f]) => f)) : {};
-    const r = waResult && { ...waResult, fixes: fixesByN, pickups: pickupsFromChat(waResult.txt, customers, spares, fixesByN) };
+    const matched = waResult ? matchFixes(waResult.msgs, waResult.saved) : { fixes: {}, moved: {} };
+    const fixesByN = matched.fixes;
+    const r = waResult && { ...waResult, fixes: fixesByN, remembered: Object.keys(fixesByN).length, moved: Object.keys(matched.moved).length,
+      pickups: pickupsFromChat(waResult.txt, customers, spares, fixesByN) };
     const issues = r ? r.pickups.filter((p) => p.issues.length) : [];
     const skipped = r ? Object.entries(r.fixes).filter(([, f]) => f.skip).map(([n]) => +n) : [];
     const fix = (n, f) => {
-      const k = waResult.keys[n];
+      const k = waResult.keys[n], m = waResult.msgs[n];
+      if (f) f = { ...f, at: +m.at, sender: m.sender || '', orig: m.text.slice(0, 300) }; // lets it follow a later WhatsApp edit
+      for (const [k2, f2] of Object.entries(waResult.saved)) if (k2 !== k && f2.at === +m.at && (f2.sender || '') === (m.sender || '')) { delete waResult.saved[k2]; saveWaFix(waResult.year, waResult.test, k2, null).catch(() => {}); }
       if (f) waResult.saved[k] = f; else delete waResult.saved[k];
       render();
       saveWaFix(waResult.year, waResult.test, k, f || null).catch((e) => toast('Correction not remembered: ' + e.message, 6000));
@@ -260,11 +264,16 @@ export function adminView(ctx) {
         h('p.small', 'The fallback if the group chat was used instead of this app. In WhatsApp on a phone: open the group → tap its name → Export chat → Without media. Send the .zip here. First it only shows the stats below; nothing changes until you press Save.'),
         input),
       r && h('div',
-        h('p', h('b', r.name), `: ${plural(r.pickups.length, 'message')} read.`, r.remembered ? ` ${plural(r.remembered, 'correction')} remembered from earlier uploads.` : ''),
+        h('p', h('b', r.name), `: ${plural(r.pickups.length, 'message')} read.`, r.remembered ? ` ${plural(r.remembered, 'correction')} remembered from earlier uploads${r.moved ? ` (${r.moved} on messages edited in WhatsApp since)` : ''}.` : ''),
         !customers.length ? h('p.warnbox', 'No customer list loaded: cars, times and box numbers are counted now. Save, then upload the list later — the saved box numbers are matched to customers then.') : null,
         issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
           h('p.small', 'Correct the text (e.g. "ABC 376 496") and press Re-read, press OK as is to count what was found, or Not a pickup for chat like "All done". Corrections only change this import, not WhatsApp.'),
           h('table.tbl.watable', h('tbody', issues.map(issueRow)))) : h('p', '✓ Every message understood.'),
+        r.moved ? h('details.warnbox', h('summary', `${plural(r.moved, 'message')} edited in WhatsApp after you corrected ${r.moved === 1 ? 'it' : 'them'} — correction kept`),
+          h('table.tbl', h('tbody', Object.entries(matched.moved).map(([n, old]) => { const f = fixesByN[n]; return h('tr',
+            h('td', fmtTime(waResult.msgs[n].at, true)), h('td', h('div.small', `Was: ${old}`), h('div', `Now: ${waResult.msgs[n].text}`)),
+            h('td', f.skip ? 'Not a pickup' : f.text != null ? `Read as: ${f.text}` : 'OK as is'),
+            h('td', h('button.sm.ghost', { onclick: () => fix(+n, null) }, 'Forget correction'))); })))) : null,
         skipped.length ? h('details', h('summary', `${plural(skipped.length, 'message')} marked Not a pickup`),
           h('div', skipped.map((n) => h('div.row', h('span.small', parseWhatsAppText(waResult.txt, n)),
             h('button.sm.ghost', { onclick: () => fix(n, null) }, 'Undo'))))) : null,

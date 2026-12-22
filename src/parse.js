@@ -225,6 +225,25 @@ export function msgKey(m) {
   return 'm' + (h1 >>> 0).toString(36) + s.length.toString(36);
 }
 
+/**
+ * Saved corrections -> message numbers in this export. Exact match on msgKey first. If the sender edited the message in
+ * WhatsApp since (owner 22 Dec: don't make me fix it twice), its text — and so its key — changed: the correction still
+ * follows it when exactly one message in the export has the same time and sender. Returns { fixes: {n: fix}, moved: {n: oldText} }.
+ */
+export function matchFixes(msgs, saved) {
+  const fixes = {}, moved = {}, used = new Set();
+  const keys = msgs.map(msgKey);
+  keys.forEach((k, n) => { if (saved[k]) { fixes[n] = saved[k]; used.add(k); } });
+  const byWho = new Map();
+  msgs.forEach((m, n) => { const w = `${+m.at}|${m.sender || ''}`; byWho.set(w, [...(byWho.get(w) || []), n]); });
+  for (const [k, f] of Object.entries(saved)) {
+    if (used.has(k) || f.at == null) continue;
+    const ns = byWho.get(`${f.at}|${f.sender || ''}`) || [];
+    if (ns.length === 1 && fixes[ns[0]] == null) { fixes[ns[0]] = f; moved[ns[0]] = f.orig || ''; }
+  }
+  return { fixes, moved };
+}
+
 /** A WhatsApp message with no box, spare or extra ("All done", "created this group") is chat, not a car (owner 22 Dec):
  * never counted, saved or charted. */
 export const hasItems = (p) => !!((p.boxes || []).length || (p.spareBoxes || []).length || (p.extras || []).length);
