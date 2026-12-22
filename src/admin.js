@@ -250,6 +250,7 @@ export function adminView(ctx) {
     const r = waResult && { ...waResult, fixes: fixesByN, remembered: Object.keys(fixesByN).length, moved: Object.keys(matched.moved).length,
       pickups: pickupsFromChat(waResult.txt, waCust, waSpares, fixesByN) };
     const issues = r ? r.pickups.filter((p) => p.issues.length) : [];
+    const corrected = r ? r.pickups.filter((p) => p.edited && !p.issues.length) : [];
     const skipped = r ? Object.entries(r.fixes).filter(([, f]) => f.skip).map(([n]) => +n) : [];
     const fix = (n, f) => {
       const k = waResult.keys[n], m = waResult.msgs[n];
@@ -262,11 +263,12 @@ export function adminView(ctx) {
     // A message to check: correct the text and Re-read, accept it as it is, or mark it Not a pickup (owner 22 Dec).
     const issueRow = (p) => {
       const inp = h('input.wafix', { value: p.text, 'aria-label': 'Message text' });
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') fix(p.n, { text: inp.value.trim() }); });
+      const use = () => fix(p.n, { text: inp.value.trim() });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') use(); });
       return h('tr', h('td', fmtTime(p.at, true)),
         h('td', inp, p.edited ? h('div.small', `Was: ${p.original}`) : null),
         h('td', p.issues.join('; ')),
-        h('td.wabtns', h('button.sm', { onclick: () => fix(p.n, { text: inp.value.trim() }) }, 'Re-read'),
+        h('td.wabtns', h('button.sm', { onclick: use }, 'Use this text'),
           (p.boxes.length || p.spareBoxes.length || p.extras.length) ? h('button.sm.ghost', { onclick: () => fix(p.n, { ...(fixesByN[p.n] || {}), ok: true }) }, 'OK as is') : null,
           h('button.sm.ghost', { onclick: () => fix(p.n, { skip: true }) }, 'Not a pickup')));
     };
@@ -279,8 +281,12 @@ export function adminView(ctx) {
         pastYear ? h('p.warnbox', `A ${waResult.year} chat: counted by box number only (this year's customer list is not used), saved to the Tracker for comparing years. It does not change this year's dashboard.`) : null,
         !pastYear && !customers.length ? h('p.warnbox', 'No customer list loaded: cars, times and box numbers are counted now. Save, then upload the list later — the saved box numbers are matched to customers then.') : null,
         issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
-          h('p.small', 'Correct the text (e.g. "ABC 376 496") and press Re-read, press OK as is to count what was found, or Not a pickup for chat like "All done". Corrections only change this import, not WhatsApp.'),
+          h('p.small', 'Type the corrected text (e.g. "ABC 376 496") and press Use this text (or Enter): if it reads a box number or extra it is counted and leaves this list. OK as is counts what was found; Not a pickup leaves it out. Corrections are remembered for later uploads and never change WhatsApp.'),
           h('table.tbl.watable', h('tbody', issues.map(issueRow)))) : h('p', '✓ Every message understood.'),
+        corrected.length ? h('details', h('summary', `${plural(corrected.length, 'corrected message')} — counted as corrected`),
+          h('table.tbl', h('tbody', corrected.map((p) => h('tr', h('td', fmtTime(p.at, true)), h('td', h('div.small', `Was: ${p.original}`), h('div', `Now: ${p.text}`)),
+            h('td', [...p.boxes, ...p.spareBoxes].map((b) => 'Box ' + b).concat(p.extras.map((e) => e.item)).join(', ')),
+            h('td', h('button.sm.ghost', { onclick: () => fix(p.n, null) }, 'Undo'))))))) : null,
         r.moved ? h('details.warnbox', h('summary', `${plural(r.moved, 'message')} edited in WhatsApp after you corrected ${r.moved === 1 ? 'it' : 'them'} — correction kept`),
           h('table.tbl', h('tbody', Object.entries(matched.moved).map(([n, old]) => { const f = fixesByN[n]; return h('tr',
             h('td', fmtTime(waResult.msgs[n].at, true)), h('td', h('div.small', `Was: ${old}`), h('div', `Now: ${waResult.msgs[n].text}`)),

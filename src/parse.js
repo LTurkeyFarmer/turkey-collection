@@ -163,7 +163,8 @@ export function messageToPickup(msg, index) {
   const tokens = msg.text.replace(/[,&+/]/g, ' ').replace(/\b(box(es)?|and|no\.?)\b/gi, ' ').split(/\s+/).filter(Boolean);
   const res = { at: msg.at, sender: msg.sender, text: msg.text, reg: '', boxes: [], spareBoxes: [], extras: [], customerIds: [], issues: [], words: [], cancel: false };
   if (!tokens.length) { res.issues.push('Empty message'); return res; }
-  if (/^cancel$/i.test(tokens[0])) { res.cancel = true; tokens.shift(); } else res.reg = tokens.shift().toUpperCase();
+  if (/^cancel$/i.test(tokens[0])) { res.cancel = true; tokens.shift(); }
+  else if (!isNumberBox(tokens[0])) res.reg = tokens.shift().toUpperCase(); // "Box 74 …" → no vehicle, box 74 (owner 22 Dec)
   const ids = new Set(), extraWords = [], nameWords = [];
   for (const t of tokens) {
     if (isNumberBox(t)) {
@@ -264,7 +265,8 @@ export function pickupsFromChat(txt, customers, spares, fixes = {}) {
     const m = fx.text != null ? { ...m0, text: fx.text } : m0;
     const p = messageToPickup(m, index);
     p.n = n; p.original = m0.text; p.edited = fx.text != null && fx.text !== m0.text;
-    if (fx.ok) p.issues = [];
+    // A corrected text that reads box numbers/extras is accepted as it is (owner 22 Dec: "no way to accept the changes").
+    if (fx.ok || (p.edited && hasItems(p))) p.issues = [];
     if (p.cancel) {
       const gone = new Set([...p.boxes, ...p.spareBoxes]);
       for (const q of list) { q.boxes = q.boxes.filter((b) => !gone.has(b)); q.spareBoxes = q.spareBoxes.filter((b) => !gone.has(b)); }

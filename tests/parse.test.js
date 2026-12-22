@@ -205,3 +205,10 @@ test('more than 4 boxes in one message is flagged (shop list at close of play)',
   assert.match(p[0].issues.join(), /5 box numbers in one message/);
   assert.equal(p[1].issues.length, 0);
 });
+
+test('corrections: "Box 74" reads box 74; a corrected text with a box is accepted', () => {
+  const t = '[20/12/2025, 10:00:00] Al: Box 74 can someone bring it down\n[20/12/2025, 10:01:00] Al: on foot - please bring to shop';
+  const p = pickupsFromChat(t, [], [], { 1: { text: 'Walking 113' } });
+  assert.deepEqual(p[0].boxes, ['74']); assert.equal(p[0].reg, '');
+  assert.deepEqual(p[1].boxes, ['113']); assert.equal(p[1].issues.length, 0, 'accepted without OK as is');
+});

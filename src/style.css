@@ -376,3 +376,4 @@ svg.chart .yline { fill:none; stroke-width:2.5; stroke-linejoin:round; }
 svg.chart .daysep { stroke:var(--line); stroke-dasharray:4 4; }
 .chartwrap.small { min-height:0; }
 .yearsum input.duein { width:6em; padding:.2em .4em; font:inherit; min-height:0; }
+.chartwrap.mid { min-height:240px; }

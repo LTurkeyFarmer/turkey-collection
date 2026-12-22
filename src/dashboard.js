@@ -351,13 +351,14 @@ export function groupDays(orders) {
   for (const [year, days] of [...years].sort((a, b) => a[0] - b[0])) {
     const list = [...days].sort((a, b) => a[0].localeCompare(b[0])).map(([k, os], i) => {
       const slots = new Map();
-      for (const o of os) { const m = Math.floor(minsOf(o.at) / SLOT) * SLOT; slots.set(m, (slots.get(m) || 0) + 1); }
+      const bslots = new Map();
+      for (const o of os) { const m = Math.floor(minsOf(o.at) / SLOT) * SLOT; slots.set(m, (slots.get(m) || 0) + 1); bslots.set(m, (bslots.get(m) || 0) + (o.boxes || []).length + (o.spareBoxes || []).length); }
       const peak = [...slots].sort((a, b) => b[1] - a[1])[0];
       const waits = os.filter((o) => o.doneAtD).map((o) => (o.doneAtD - o.at) / 1000);
       const times = os.map((o) => o.at).sort((a, b) => a - b);
       const wd = os[0].at.getDay();
       return { day: i + 1, date: os[0].at, weekday: os[0].at.toLocaleDateString('en-GB', { weekday: 'long' }), weekend: wd === 0 || wd === 6, cars: os.length, boxes: os.reduce((a, o) => a + (o.boxes || []).length + (o.spareBoxes || []).length, 0),
-        first: times[0], last: times[times.length - 1], slots, peak: peak ? { at: peak[0], cars: peak[1] } : null,
+        first: times[0], last: times[times.length - 1], slots, bslots, peak: peak ? { at: peak[0], cars: peak[1] } : null,
         avgWait: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
         source: os.some((o) => o.source === 'whatsapp') ? 'WhatsApp' : 'App' };
     });
@@ -385,7 +386,7 @@ function yearSummary(years, seasons, onSetDue) {
       const waits = y.days.filter((d) => d.avgWait != null);
       const due = s.boxesDue;
       let dueCell = due ? String(due) : '–';
-      if (onSetDue && y.year < thisYear) {
+      if (onSetDue && (y.year < thisYear || !due || s.manual)) {
         const inp = h('input.duein', { type: 'number', min: 1, max: 5000, value: due || '', placeholder: '–', 'aria-label': `Boxes ordered in ${y.year}` });
         inp.addEventListener('change', () => { const n = parseInt(inp.value, 10); if (n > 0 && n !== due) onSetDue(y.year, n); });
         dueCell = inp;
@@ -399,11 +400,11 @@ function yearSummary(years, seasons, onSetDue) {
 }
 // Running share of each year's cars, Day 1 then Day 2… side by side on one time axis: one line per year, so a slow
 // start or a late rush shows against other years at a glance.
-function cumulativeChart(years, lo, hi) {
+function cumulativeChart(years, lo, hi, seasons) {
   const nDays = Math.max(...years.map((y) => y.days.length)), perDay = (hi - lo) / SLOT;
   const wrap = h('div.chartwrap');
   const draw = () => {
-    const W = Math.max(320, Math.floor(wrap.clientWidth - 16) || 800), H = 260, pad = { l: 36, b: 34, t: 10, r: 8 };
+    const W = Math.max(320, Math.floor(wrap.clientWidth - 16) || 800), H = 320, pad = { l: 36, b: 34, t: 10, r: 8 };
     const n = nDays * perDay, sx = (W - pad.l - pad.r) / n, y = (p) => H - pad.b - (p / 100) * (H - pad.b - pad.t);
     const ns = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
@@ -416,9 +417,12 @@ function cumulativeChart(years, lo, hi) {
       for (let m = lo; m < hi; m += 120) svg.append(el('text', { x: x0 + ((m - lo) / SLOT) * sx, y: H - 18, class: 'axis' }, hhmm(m)));
     }
     years.forEach((yr, i) => {
-      const total = yr.days.reduce((a, d) => a + d.cars, 0) || 1;
+      // Share of the boxes ORDERED (owner 22 Dec: this year must not read 100% while boxes are still to go); falls back
+      // to boxes collected when a year has no boxes-ordered figure.
+      const got = yr.days.reduce((a, d) => a + d.boxes, 0), total = seasons?.[yr.year]?.boxesDue || got || 1;
       let acc = 0; const pts = [`${pad.l},${y(0)}`];
-      yr.days.forEach((d, di) => { for (let k = 0; k < perDay; k++) { acc += d.slots.get(lo + k * SLOT) || 0; pts.push(`${(pad.l + (di * perDay + k + 1) * sx).toFixed(1)},${y((acc / total) * 100).toFixed(1)}`); } });
+      const lastDay = yr.days.length - 1, lastM = Math.max(...[...yr.days[lastDay].bslots.keys()]);
+      yr.days.forEach((d, di) => { for (let k = 0; k < perDay; k++) { if (di === lastDay && lo + k * SLOT > lastM) break; acc += d.bslots.get(lo + k * SLOT) || 0; pts.push(`${(pad.l + (di * perDay + k + 1) * sx).toFixed(1)},${y((acc / total) * 100).toFixed(1)}`); } });
       const c = YEAR_COLOURS[i % YEAR_COLOURS.length];
       const g = el('g', {}); g.append(el('polyline', { points: pts.join(' '), class: 'yline', stroke: c })); g.append(el('title', {}, `${yr.year}`)); svg.append(g);
     });
@@ -428,8 +432,9 @@ function cumulativeChart(years, lo, hi) {
   if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } })).observe(wrap);
   else requestAnimationFrame(draw);
   return h('div.daygroup', h('h3', 'Year on year'),
-    h('p.small', 'Running share of each year\'s cars, through Day 1 then Day 2. A steeper line = an earlier rush.'),
-    h('div.ylegend', years.map((yr, i) => h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year))), wrap);
+    h('p.small', 'Running share of each year\'s boxes ordered that had gone, through Day 1 then Day 2. A steeper line = an earlier rush; a line ending below 100% = boxes still to go (or no boxes-ordered figure typed in above).'),
+    h('div.ylegend', years.map((yr, i) => { const due = seasons?.[yr.year]?.boxesDue, got = yr.days.reduce((a, d) => a + d.boxes, 0);
+      return h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year, h('span.small', due ? ` ${Math.round(got / due * 100)}% of ${due}` : ' (of collected)')); })), wrap);
 }
 
 export function yearsView({ orders, seasons }, { onImport = null, onSetDue = null } = {}) {
@@ -437,11 +442,10 @@ export function yearsView({ orders, seasons }, { onImport = null, onSetDue = nul
   if (!years.length) return h('div', addYearCard(onImport), h('p.hint', 'No real pickups saved yet. Each year\'s check-ins (outside test mode), or a saved WhatsApp import, appear here.'));
   const all = years.flatMap((y) => y.days);
   const lo = Math.min(...all.map((d) => Math.floor(minsOf(d.first) / 60) * 60)), hi = Math.max(...all.map((d) => Math.ceil((minsOf(d.last) + 1) / 60) * 60));
-  const ymax = Math.max(1, ...all.flatMap((d) => [...d.slots.values()]));
   const dayNums = [...new Set(all.map((d) => d.day))].sort();
   return h('div.years',
     h('h3', 'Each year'), yearSummary(years, seasons, onSetDue),
-    cumulativeChart(years, lo, hi),
+    cumulativeChart(years, lo, hi, seasons),
     addYearCard(onImport),
     h('h3', 'Each day'),
     h('table.tbl', h('thead', h('tr', ['Year', 'Day', 'Date', 'Type', 'Cars', 'Boxes', 'First–last', `Busiest ${SLOT} min`, 'Avg wait', 'From'].map((x) => h('th', x)))),
@@ -455,12 +459,12 @@ export function yearsView({ orders, seasons }, { onImport = null, onSetDue = nul
       const got = y.days.reduce((a, d) => a + d.boxes, 0);
       return h('div.tile', h('div.tlabel', y.year), h('div.tvalue', got), h('div.tsub', s?.boxesDue ? `of ${s.boxesDue} boxes due · ${plural(s.customers, 'customer')}` : 'boxes collected'));
     })),
-    dayTypeProfiles(all, lo, hi),
-    h('p.small', `Cars checked in per ${SLOT} minutes, by time of day. Same scale on every chart so days and years compare directly.`),
-    dayNums.map((n) => h('div.daygroup', h('h3', `Day ${n}`),
-      years.filter((y) => y.days[n - 1]).map((y) => { const d = y.days[n - 1];
-        return h('div.daychart', h('div.dclabel', h('b', y.year), h('span.small', ' ' + d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))),
-          timeChart(d.slots, lo, hi, ymax)); }))));
+    h('h3', 'Day by day'),
+    h('p.small', `Cars checked in per ${BLOCK} minutes, the years side by side in each block. Same scale on every day.`),
+    (() => { const ser = dayNums.map((n) => years.map((y, i) => y.days[n - 1] && { label: `${y.year} ${y.days[n - 1].date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`, colour: YEAR_COLOURS[i % YEAR_COLOURS.length], slots: block(y.days[n - 1].slots) }).filter(Boolean));
+      const top = Math.max(1, ...ser.flat().flatMap((x) => [...x.slots.values()]));
+      return dayNums.map((n, i) => h('div.daygroup', h('h3', `Day ${n}`), groupChart(ser[i], lo, hi, top))); })(),
+    dayTypeProfiles(all, lo, hi));
 }
 
 // Weekday vs weekend: share of each day's cars per slot, averaged over all such days (so busy and quiet days weigh
@@ -477,30 +481,43 @@ function dayTypeProfiles(all, lo, hi) {
     const peak = [...m].sort((a, b) => b[1] - a[1])[0];
     return { label, n: ds.length, m, half, peak };
   });
-  const ymax = Math.max(1, ...prof.flatMap((p) => [...p.m.values()]));
   return h('div.daygroup', h('h3', 'Weekday vs weekend'),
-    h('p.small', 'Share of the day\'s cars per 15 minutes (%), averaged over every pickup day of that type. Same scale on both.'),
-    prof.map((p) => h('div.daychart',
-      h('div.dclabel', h('b', p.label), h('span.small', ` · ${plural(p.n, 'day')} · busiest ${p.peak ? hhmm(p.peak[0]) : '–'} · half the cars in by ${p.half != null ? hhmm(p.half) : '–'}`)),
-      timeChart(new Map([...p.m].map(([k, v]) => [k, Math.round(v * 10) / 10])), lo, hi, Math.ceil(ymax), '%'))),
+    h('p.small', `Share of the day's cars per ${BLOCK} minutes (%), averaged over every pickup day of that type, side by side.`),
+    prof.map((p) => h('p.small', h('b', p.label), ` · ${plural(p.n, 'day')} · busiest ${p.peak ? hhmm(p.peak[0]) : '–'} · half the cars in by ${p.half != null ? hhmm(p.half) : '–'}`)),
+    (() => { const ser = prof.map((p, i) => ({ label: p.label, colour: ['#0072B2', '#E69F00'][i], slots: new Map([...block(p.m)].map(([k, v]) => [k, Math.round(v * 10) / 10])) }));
+      return groupChart(ser, lo, hi, Math.ceil(Math.max(1, ...ser.flatMap((x) => [...x.slots.values()]))), '%'); })(),
     groups.length < 2 ? h('p.small', 'Only one kind of day so far — the comparison appears once there is both a weekday and a weekend pickup.') : null);
 }
 
-function timeChart(slots, lo, hi, ymax, unit = '') {
-  const n = (hi - lo) / SLOT, W = Math.max(480, n * 26), H = 110, pad = { l: 26, b: 20, t: 6 };
-  const ns = 'http://www.w3.org/2000/svg';
-  const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart small', preserveAspectRatio: 'xMinYMid meet', role: 'img', 'aria-label': 'Cars per time slot' });
-  const bw = (W - pad.l) / n, y = (v) => H - pad.b - (v / ymax) * (H - pad.b - pad.t);
-  for (const v of [0, ymax]) { svg.append(el('line', { x1: pad.l, x2: W, y1: y(v), y2: y(v), class: 'grid' })); svg.append(el('text', { x: pad.l - 5, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v + unit)); }
-  for (let m = lo, i = 0; m < hi; m += SLOT, i++) {
-    const v = slots.get(m) || 0, w = Math.max(3, bw - 2), x = pad.l + i * bw + 1, top = y(v);
-    const g = el('g', { class: 'barg' });
-    g.append(el('rect', { x, y: pad.t, width: w, height: H - pad.b - pad.t, class: 'hit' }));
-    if (v) g.append(el('path', { d: `M${x},${H - pad.b} V${Math.min(top + 3, H - pad.b)} a3,3 0 0 1 3,-3 h${Math.max(0, w - 6)} a3,3 0 0 1 3,3 V${H - pad.b} Z`, class: 'bar' }));
-    g.append(el('title', {}, unit ? `${hhmm(m)}: ${v}% of the day's cars` : `${hhmm(m)}: ${v} car${v === 1 ? '' : 's'}`));
-    svg.append(g);
-    if (m % 60 === 0) svg.append(el('text', { x, y: H - 5, class: 'axis' }, hhmm(m)));
-  }
-  return h('div.chartwrap.small', svg);
+const BLOCK = 30;
+const block = (slots) => { const m = new Map(); for (const [k, v] of slots) { const b = Math.floor(k / BLOCK) * BLOCK; m.set(b, (m.get(b) || 0) + v); } return m; };
+// Grouped bars: one block per BLOCK minutes, one bar per series (year, or weekday/weekend) side by side. Drawn at the
+// card's width; 240px tall so differences show (owner 22 Dec).
+function groupChart(series, lo, hi, ymax, unit = '') {
+  const wrap = h('div.chartwrap.mid');
+  const draw = () => {
+    const W = Math.max(320, Math.floor(wrap.clientWidth - 16) || 800), H = 240, pad = { l: 34, b: 22, t: 8, r: 4 };
+    const ns = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'chart', role: 'img', 'aria-label': 'Side-by-side bars per time block' });
+    const nb = (hi - lo) / BLOCK, bw = (W - pad.l - pad.r) / nb, y = (v) => H - pad.b - (v / ymax) * (H - pad.b - pad.t);
+    const step = Math.max(1, Math.ceil(ymax / 5));
+    for (let v = 0; v <= ymax; v += step) { svg.append(el('line', { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), class: 'grid' })); svg.append(el('text', { x: pad.l - 5, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v + unit)); }
+    const inner = bw * 0.84, sw = Math.max(2, inner / Math.max(1, series.length));
+    for (let i = 0, m = lo; m < hi; m += BLOCK, i++) {
+      const x0 = pad.l + i * bw + (bw - inner) / 2;
+      series.forEach((s, j) => {
+        const v = s.slots.get(m) || 0; if (!v) return;
+        const g = el('g', {}); g.append(el('rect', { x: x0 + j * sw, y: y(v), width: Math.max(1, sw - 1), height: H - pad.b - y(v), fill: s.colour, rx: 2 }));
+        g.append(el('title', {}, `${s.label}, ${hhmm(m)}–${hhmm(m + BLOCK)}: ${v}${unit || (v === 1 ? ' car' : ' cars')}`)); svg.append(g);
+      });
+      if (m % 60 === 0) svg.append(el('text', { x: pad.l + i * bw, y: H - 5, class: 'axis' }, hhmm(m)));
+    }
+    wrap.replaceChildren(svg);
+  };
+  let last = 0;
+  if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } })).observe(wrap);
+  else requestAnimationFrame(draw);
+  return h('div', h('div.ylegend', series.map((s) => h('span', h('span.yswatch', { style: `background:${s.colour}` }), ' ', s.label))), wrap);
 }
+

@@ -46,6 +46,10 @@ Each fix also stores `at`, `sender`, `orig`: if the sender later **edits the mes
 the preview lists those ("Was / Now / Read as", Forget correction). In the preview they become `fixes[n]` for `pickupsFromChat()`. WhatsApp tags like `<This message was edited>` are stripped;
 system lines ("created this group", "left") are dropped only when they have no digits. Extra words don't flag a message
 that has box numbers; extras-only messages with a sentence ("Peter Gray on his way… beef") are flagged.
+Corrections (owner 22 Dec): **Use this text** (or Enter) saves the typed text; if it reads a box/extra it is counted
+straight away (no separate OK) and listed under "corrected messages" with Undo. A message starting with a number
+("Box 74 …") has no vehicle marker — the number is the box.
+
 **Previous years** (owner 22 Dec): an export whose latest message is from an earlier year is parsed with no customer
 list and saved with that year's `season`, so it only appears on the Tracker. Boxes ordered for old years are typed in the
 Tracker's "Each year" table → `seasons/{year}` `{boxesDue, manual:true}` (admins may write seasons). A message with more
