@@ -102,7 +102,7 @@ await admin.waitForTimeout(600);
 check((await admin.locator('.tabbody').textContent()).includes('5 messages read'), 'whatsapp zip: 5 messages');
 await admin.screenshot({ path: `${out}/11-admin-whatsapp.png`, fullPage: true });
 } else console.log('skip  upload + WhatsApp checks (set XLSX and ZIP)');
-await admin.getByRole('button', { name: 'Years', exact: true }).click();
+await admin.getByRole('button', { name: 'Tracker', exact: true }).click();
 await admin.waitForTimeout(500);
 check((await admin.locator('.years').textContent()).includes('Day 2'), 'Years tab shows Day 1/Day 2 history');
 check((await admin.locator('.years').textContent()).includes('Weekday vs weekend'), 'Years tab compares weekday vs weekend');

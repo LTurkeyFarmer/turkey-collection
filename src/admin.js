@@ -1,7 +1,7 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary, pop } from './ui.js';
 import {
-  demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, loadWaFixes, saveWaFix, orderToPickup,
+  demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, loadWaFixes, saveWaFix, saveSeasonDue, orderToPickup,
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, hasItems, msgKey, matchFixes, toCSV, fullName } from './parse.js';
@@ -10,7 +10,7 @@ import { dashboard, yearsView, slotMins } from './dashboard.js';
 import { topbar } from './chrome.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 
-const TABS = [['dash', 'Dashboard'], ['log', 'Log'], ['customers', 'Customers'], ['years', 'Years'], ['whatsapp', 'WhatsApp import'], ['staff', 'Staff'], ['settings', 'Settings']];
+const TABS = [['dash', 'Dashboard'], ['log', 'Log'], ['customers', 'Customers'], ['years', 'Tracker'], ['whatsapp', 'WhatsApp import'], ['staff', 'Staff'], ['settings', 'Settings']];
 const ROLE_NAMES = { checkin: 'Check-in', pickup: 'Pickup', admin: 'Admin' };
 
 export function adminView(ctx) {
@@ -208,7 +208,14 @@ export function adminView(ctx) {
       loadHistory().then((h2) => { history = h2; historyLoading = false; render(); }).catch((e) => { historyLoading = false; toast(e.message, 6000); });
     }
     if (!history) return h('p.hint', 'Loading every year…');
-    return h('div', h('div.row', h('button.ghost.sm', { onclick: () => { history = null; render(); } }, 'Refresh')), yearsView(history));
+    return h('div', h('div.row', h('button.ghost.sm', { onclick: () => { history = null; render(); } }, 'Refresh')),
+      yearsView(history, {
+        onImport: () => { tab = 'whatsapp'; sessionStorage.setItem('adminTab', tab); render(); window.scrollTo(0, 0); },
+        onSetDue: async (year, n) => {
+          try { await saveSeasonDue(year, n); history.seasons = { ...history.seasons, [year]: { ...(history.seasons[year] || {}), year, boxesDue: n, manual: true } }; render(); toast(`${year}: ${n} boxes ordered`); }
+          catch (e) { toast('Not saved: ' + e.message, 6000); }
+        },
+      }));
   };
 
   const whatsapp = () => {
@@ -234,10 +241,14 @@ export function adminView(ctx) {
       } catch (e) { toast(e.message, 6000); }
       render();
     } });
+    // A previous year's chat (owner 22 Dec: "previous years upload") is never matched to this year's list — box numbers
+    // change every year. It's saved by box number only, for the Tracker; this year's dashboard ignores other years.
+    const pastYear = !!waResult && waResult.year < new Date().getFullYear();
+    const waCust = pastYear ? [] : customers, waSpares = pastYear ? [] : spares;
     const matched = waResult ? matchFixes(waResult.msgs, waResult.saved) : { fixes: {}, moved: {} };
     const fixesByN = matched.fixes;
     const r = waResult && { ...waResult, fixes: fixesByN, remembered: Object.keys(fixesByN).length, moved: Object.keys(matched.moved).length,
-      pickups: pickupsFromChat(waResult.txt, customers, spares, fixesByN) };
+      pickups: pickupsFromChat(waResult.txt, waCust, waSpares, fixesByN) };
     const issues = r ? r.pickups.filter((p) => p.issues.length) : [];
     const skipped = r ? Object.entries(r.fixes).filter(([, f]) => f.skip).map(([n]) => +n) : [];
     const fix = (n, f) => {
@@ -265,7 +276,8 @@ export function adminView(ctx) {
         input),
       r && h('div',
         h('p', h('b', r.name), `: ${plural(r.pickups.length, 'message')} read.`, r.remembered ? ` ${plural(r.remembered, 'correction')} remembered from earlier uploads${r.moved ? ` (${r.moved} on messages edited in WhatsApp since)` : ''}.` : ''),
-        !customers.length ? h('p.warnbox', 'No customer list loaded: cars, times and box numbers are counted now. Save, then upload the list later — the saved box numbers are matched to customers then.') : null,
+        pastYear ? h('p.warnbox', `A ${waResult.year} chat: counted by box number only (this year's customer list is not used), saved to the Tracker for comparing years. It does not change this year's dashboard.`) : null,
+        !pastYear && !customers.length ? h('p.warnbox', 'No customer list loaded: cars, times and box numbers are counted now. Save, then upload the list later — the saved box numbers are matched to customers then.') : null,
         issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
           h('p.small', 'Correct the text (e.g. "ABC 376 496") and press Re-read, press OK as is to count what was found, or Not a pickup for chat like "All done". Corrections only change this import, not WhatsApp.'),
           h('table.tbl.watable', h('tbody', issues.map(issueRow)))) : h('p', '✓ Every message understood.'),
@@ -277,18 +289,18 @@ export function adminView(ctx) {
         skipped.length ? h('details', h('summary', `${plural(skipped.length, 'message')} marked Not a pickup`),
           h('div', skipped.map((n) => h('div.row', h('span.small', parseWhatsAppText(waResult.txt, n)),
             h('button.sm.ghost', { onclick: () => fix(n, null) }, 'Undo'))))) : null,
-        dashboard(computeStats(customers, spares, r.pickups.filter(hasItems), new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render() }),
+        dashboard(computeStats(waCust, waSpares, r.pickups.filter(hasItems), new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render() }),
         h('section.card', h('h3', 'Count these as collected'),
           h('p.small', `Saves these ${r.pickups.filter(hasItems).length} pickups as collected (messages with no box or extra are chat and are left out): their boxes and extras come off the live dashboard totals, their customers are ticked off (and drop out of check-in search and the Not yet collected list), and the Years tab can compare them with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
           settings?.testMode ? h('p.warnbox', 'Test mode is on: this is saved as test data, so Finish testing deletes it.') : null,
           h('button', { onclick: async () => {
             if (!confirm(`Count ${r.pickups.filter(hasItems).length} pickups as collected${settings?.testMode ? ' (test data)' : ''}?${issues.length ? `\n\n${plural(issues.length, 'message')} still to check will be saved as read (only the box numbers found count).` : ''}`)) return;
-            try { const x = await saveWhatsAppHistory(r.pickups.filter(hasItems), customers, ctx.user, !!settings?.testMode); history = null; toast(`Saved ${x.saved}${x.replaced ? `, replaced ${x.replaced}` : ''} — see the Dashboard`, 5000); }
+            try { const x = await saveWhatsAppHistory(r.pickups.filter(hasItems), waCust, ctx.user, !!settings?.testMode); history = null; toast(`Saved ${x.saved}${x.replaced ? `, replaced ${x.replaced}` : ''} — see the ${pastYear ? 'Tracker' : 'Dashboard'}`, 5000); }
             catch (e) { toast('Not saved: ' + e.message, 6000); }
           } }, 'Save — count as collected')),
         h('button.ghost', { onclick: () => download('whatsapp-pickups.csv', toCSV([['Time', 'Vehicle', 'Boxes', 'Spare boxes', 'Extras', 'Customers', 'Message', 'Problems'],
           ...r.pickups.map((p) => [p.at.toLocaleString('en-GB'), p.reg, p.boxes.join(' '), p.spareBoxes.join(' '), p.extras.map((e) => e.item).join(' '),
-            p.customerIds.map((id) => fullName(customers.find((c) => c.id === id) || {})).join('; '), p.text, p.issues.join('; ')])])) }, 'Download as CSV')));
+            p.customerIds.map((id) => fullName(waCust.find((c) => c.id === id) || {})).join('; '), p.text, p.issues.join('; ')])])) }, 'Download as CSV')));
   };
 
   const staffTab = () => h('div',

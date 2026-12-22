@@ -100,6 +100,7 @@ export const finishTesting = async ({ customers = false, finish = true } = {}) =
   if (finish) state.settings.testMode = false;
   save(); return { orders: ids.length, chat, alerts: al.length, customers: cust };
 };
+export const saveSeasonDue = async (year, boxesDue) => { (state.seasons ||= {})[year] = { ...(state.seasons[year] || {}), year, boxesDue, manual: true }; save(); };
 const waId = (y, t) => `wa-fixes-${y}${t ? '-test' : ''}`;
 export const loadWaFixes = async (year, test) => ({ ...(state.seasons?.[waId(year, test)]?.fixes || {}) });
 export const saveWaFix = async (year, test, key, fix) => {

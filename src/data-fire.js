@@ -173,6 +173,10 @@ export async function saveWhatsAppHistory(pickups, customers, user, testMode = f
   return { saved: pickups.length, replaced: gone.length, years };
 }
 
+/** A previous year's boxes ordered, typed in on the Tracker (no customer list for old years). Never this year's doc. */
+export const saveSeasonDue = (year, boxesDue) =>
+  setDoc(doc(db, 'seasons', String(year)), { year, boxesDue, manual: true }, { merge: true });
+
 /** WhatsApp import corrections (Re-read text / Not a pickup / OK as is), kept per year and mode so the next upload of
  * the export remembers them (owner 22 Dec). Stored in seasons/wa-fixes-<year>[-test] (admins may write seasons). */
 const waFixesId = (year, test) => `wa-fixes-${year}${test ? '-test' : ''}`;

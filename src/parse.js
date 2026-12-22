@@ -185,6 +185,10 @@ export function messageToPickup(msg, index) {
   }
   res.customerIds = [...ids];
   if (!res.cancel && !res.boxes.length && !res.spareBoxes.length && !res.extras.length) res.issues.push('No box numbers — fix the text, or mark it Not a pickup');
+  // A long list of boxes in one message is usually what's left, taken down to the shop at close of play on the last day
+  // (owner 22 Dec) — not one car. Flag it so admin decides (Not a pickup, or OK as is).
+  const nBoxes = res.boxes.length + res.spareBoxes.length;
+  if (!res.cancel && nBoxes > 4) res.issues.push(`${nBoxes} box numbers in one message — a list taken to the shop at close of play, not a car?`);
   // Extras with no box and a sentence round them ("Peter Gray on his way… beef") may be news, not a pickup.
   if (!res.cancel && !res.boxes.length && !res.spareBoxes.length && res.extras.length && res.words.length > 2) res.issues.push('Extras only, no box number — a pickup, or just news?');
   // Other words ("please bring down to shop", names without a list) don't stop a message with boxes counting.

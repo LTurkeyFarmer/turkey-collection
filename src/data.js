@@ -11,7 +11,7 @@ export const watchOrders = pass('watchOrders'), watchQueue = pass('watchQueue');
 export const createOrder = pass('createOrder'), completeOrder = pass('completeOrder'), undoComplete = pass('undoComplete'), addDispute = pass('addDispute'), setContacted = pass('setContacted');
 export const cancelOrder = pass('cancelOrder'), restoreOrder = pass('restoreOrder'), setTestMode = pass('setTestMode'), finishTesting = pass('finishTesting');
 export const loadHistory = pass('loadHistory'), saveWhatsAppHistory = pass('saveWhatsAppHistory');
-export const loadWaFixes = pass('loadWaFixes'), saveWaFix = pass('saveWaFix');
+export const loadWaFixes = pass('loadWaFixes'), saveWaFix = pass('saveWaFix'), saveSeasonDue = pass('saveSeasonDue');
 export const watchStaff = pass('watchStaff'), watchRequests = pass('watchRequests');
 export const watchChat = pass('watchChat'), sendChat = pass('sendChat');
 export const raiseAlert = pass('raiseAlert'), watchOpenAlerts = pass('watchOpenAlerts'), watchMyAlerts = pass('watchMyAlerts'), resolveAlert = pass('resolveAlert');

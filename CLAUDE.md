@@ -41,7 +41,8 @@ Needs paying); then it's an ordinary box on their order — details in `docs/HAN
 disputes; CSV has the same; Cancel (only on cars still waiting) and confirm lists Identifier, Customer, Boxes, Extras (`orderSummary` in ui.js); **Loaded is final** (owner 19 Dec: no Back to
 queue in admin; pickup Undo only within 12 s for a wrong tap) — a later dispute (usually the wrong box picked up) is
 recorded on the loaded order: **Record a dispute** → box brought back (back in stock), box given, note → `disputes[]`;
-records need no other change; "loaded" name = whoever is signed in on the one pickup iPad, NOT who loaded the car), Customers (upload .xlsx/.csv), **Years** (compare Day 1 / Day 2 across years by time of day),
+records need no other change; "loaded" name = whoever is signed in on the one pickup iPad, NOT who loaded the car), Customers (upload .xlsx/.csv), **Tracker** (tab id `years`; owner 22 Dec: per-year summary with boxes ordered typed in for past years
+(`seasons/{year}.manual`), year-on-year running-share line chart (Okabe–Ito colours), "Add a previous year" → WhatsApp import, then Day 1 / Day 2 by time of day),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **Not on the list** → check-in can't fix it: name + vehicle → **Alert admin** (`alerts/{id}`); admins get a big red
 banner on every screen with a ping (`src/alerts.js`) until "Dealt with"; check-in sees "Waiting for admin / Dealt with".
@@ -56,6 +57,8 @@ or charted, and already-saved ones are ignored: `hasItems()`); **Save — count 
 22 Dec, owner's word) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
 **works without a customer list** (owner 22 Dec): saved box numbers/extra words are matched to
 whatever list is loaded later at read time (`rematch()` in parse.js; check-in links by box number); dashboard always opens (no list → boxes/cars only, with a note that a WhatsApp preview needs Save to count);
+a chat from an earlier year is counted by box number only (never matched to this year's list) and only shows on the Tracker;
+messages with >4 box numbers are flagged (shop list at close of play, owner 22 Dec);
 re-saving the same year (same mode) replaces the earlier import; Finish testing deletes a test-mode import.
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
 orders. Settings → **Wipe test data** (stay in test mode) / **Finish testing** (wipe + off), type DELETE: deletes

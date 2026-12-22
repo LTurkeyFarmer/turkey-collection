@@ -46,6 +46,11 @@ Each fix also stores `at`, `sender`, `orig`: if the sender later **edits the mes
 the preview lists those ("Was / Now / Read as", Forget correction). In the preview they become `fixes[n]` for `pickupsFromChat()`. WhatsApp tags like `<This message was edited>` are stripped;
 system lines ("created this group", "left") are dropped only when they have no digits. Extra words don't flag a message
 that has box numbers; extras-only messages with a sentence ("Peter Gray on his way… beef") are flagged.
+**Previous years** (owner 22 Dec): an export whose latest message is from an earlier year is parsed with no customer
+list and saved with that year's `season`, so it only appears on the Tracker. Boxes ordered for old years are typed in the
+Tracker's "Each year" table → `seasons/{year}` `{boxesDue, manual:true}` (admins may write seasons). A message with more
+than 4 box numbers is flagged — usually the list of remaining boxes taken to the shop at close of play on the last day.
+
 Import **without a customer list** (owner 22 Dec): nothing is flagged "not on the list"; saved orders keep the box
 numbers and extra words as typed (`customerIds` empty). `rematch()` in `src/parse.js` matches them against whatever list
 is loaded when the dashboard is drawn, so a list uploaded (or re-uploaded) later ticks the right customers; check-in links

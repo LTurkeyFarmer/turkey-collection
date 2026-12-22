@@ -366,14 +366,84 @@ export function groupDays(orders) {
   return out;
 }
 
-export function yearsView({ orders, seasons }) {
+// Tracker (owner 22 Dec: "previous years upload" + "a tracker page to compare annual data").
+const YEAR_COLOURS = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#4A6580']; // Okabe–Ito, colour-blind safe
+function addYearCard(onImport) {
+  return h('section.card', h('h3', 'Add a previous year'),
+    h('p.small', 'Export that year\'s WhatsApp group (open the group → its name → Export chat → Without media) and import it. A chat from an earlier year is counted by box number only and saved here, never on this year\'s dashboard. Then type that year\'s boxes ordered below, if you know it, for the collected %.'),
+    onImport ? h('button', { onclick: onImport }, 'Import a WhatsApp chat') : null);
+}
+function yearSummary(years, seasons, onSetDue) {
+  const thisYear = new Date().getFullYear();
+  return h('table.tbl.yearsum', h('thead', h('tr', ['', 'Year', 'Days', 'Cars', 'Boxes collected', 'Boxes ordered', 'Collected', 'Busiest 15 min', 'Half the cars in by', 'Avg wait', 'From'].map((x) => h('th', x)))),
+    h('tbody', years.map((y, i) => {
+      const s = seasons?.[y.year] || {};
+      const cars = y.days.reduce((a, d) => a + d.cars, 0), boxes = y.days.reduce((a, d) => a + d.boxes, 0);
+      const slots = y.days.flatMap((d) => [...d.slots].map(([m, v]) => ({ d, m, v }))).sort((a, b) => b.v - a.v);
+      let acc = 0, half = null;
+      for (const d of y.days) for (const m of [...d.slots.keys()].sort((a, b) => a - b)) { acc += d.slots.get(m); if (half == null && acc >= cars / 2) half = `Day ${d.day} ${hhmm(m + SLOT)}`; }
+      const waits = y.days.filter((d) => d.avgWait != null);
+      const due = s.boxesDue;
+      let dueCell = due ? String(due) : '–';
+      if (onSetDue && y.year < thisYear) {
+        const inp = h('input.duein', { type: 'number', min: 1, max: 5000, value: due || '', placeholder: '–', 'aria-label': `Boxes ordered in ${y.year}` });
+        inp.addEventListener('change', () => { const n = parseInt(inp.value, 10); if (n > 0 && n !== due) onSetDue(y.year, n); });
+        dueCell = inp;
+      }
+      return h('tr', h('td', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` })), h('td', h('b', y.year)), h('td', y.days.length), h('td', cars), h('td', boxes),
+        h('td', dueCell), h('td', due ? `${Math.round((boxes / due) * 100)}%` : '–'),
+        h('td', slots[0] ? `Day ${slots[0].d.day} ${hhmm(slots[0].m)} (${slots[0].v})` : '–'), h('td', half || '–'),
+        h('td', waits.length ? fmtDur(waits.reduce((a, d) => a + d.avgWait, 0) / waits.length) : '–'),
+        h('td', [...new Set(y.days.map((d) => d.source))].join(', ')));
+    })));
+}
+// Running share of each year's cars, Day 1 then Day 2… side by side on one time axis: one line per year, so a slow
+// start or a late rush shows against other years at a glance.
+function cumulativeChart(years, lo, hi) {
+  const nDays = Math.max(...years.map((y) => y.days.length)), perDay = (hi - lo) / SLOT;
+  const wrap = h('div.chartwrap');
+  const draw = () => {
+    const W = Math.max(320, Math.floor(wrap.clientWidth - 16) || 800), H = 260, pad = { l: 36, b: 34, t: 10, r: 8 };
+    const n = nDays * perDay, sx = (W - pad.l - pad.r) / n, y = (p) => H - pad.b - (p / 100) * (H - pad.b - pad.t);
+    const ns = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'chart', role: 'img', 'aria-label': 'Share of each year\'s cars over the collection days' });
+    for (const p of [0, 25, 50, 75, 100]) { svg.append(el('line', { x1: pad.l, x2: W - pad.r, y1: y(p), y2: y(p), class: 'grid' })); svg.append(el('text', { x: pad.l - 5, y: y(p) + 4, 'text-anchor': 'end', class: 'axis' }, p + '%')); }
+    for (let d = 0; d < nDays; d++) {
+      const x0 = pad.l + d * perDay * sx;
+      if (d) svg.append(el('line', { x1: x0, x2: x0, y1: pad.t, y2: H - pad.b, class: 'daysep' }));
+      svg.append(el('text', { x: x0 + 4, y: H - 4, class: 'axis' }, `Day ${d + 1}`));
+      for (let m = lo; m < hi; m += 120) svg.append(el('text', { x: x0 + ((m - lo) / SLOT) * sx, y: H - 18, class: 'axis' }, hhmm(m)));
+    }
+    years.forEach((yr, i) => {
+      const total = yr.days.reduce((a, d) => a + d.cars, 0) || 1;
+      let acc = 0; const pts = [`${pad.l},${y(0)}`];
+      yr.days.forEach((d, di) => { for (let k = 0; k < perDay; k++) { acc += d.slots.get(lo + k * SLOT) || 0; pts.push(`${(pad.l + (di * perDay + k + 1) * sx).toFixed(1)},${y((acc / total) * 100).toFixed(1)}`); } });
+      const c = YEAR_COLOURS[i % YEAR_COLOURS.length];
+      const g = el('g', {}); g.append(el('polyline', { points: pts.join(' '), class: 'yline', stroke: c })); g.append(el('title', {}, `${yr.year}`)); svg.append(g);
+    });
+    wrap.replaceChildren(svg);
+  };
+  let last = 0;
+  if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } })).observe(wrap);
+  else requestAnimationFrame(draw);
+  return h('div.daygroup', h('h3', 'Year on year'),
+    h('p.small', 'Running share of each year\'s cars, through Day 1 then Day 2. A steeper line = an earlier rush.'),
+    h('div.ylegend', years.map((yr, i) => h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year))), wrap);
+}
+
+export function yearsView({ orders, seasons }, { onImport = null, onSetDue = null } = {}) {
   const years = groupDays(orders);
-  if (!years.length) return h('p.hint', 'No real pickups saved yet. Each year\'s check-ins (outside test mode), or a saved WhatsApp import, appear here.');
+  if (!years.length) return h('div', addYearCard(onImport), h('p.hint', 'No real pickups saved yet. Each year\'s check-ins (outside test mode), or a saved WhatsApp import, appear here.'));
   const all = years.flatMap((y) => y.days);
   const lo = Math.min(...all.map((d) => Math.floor(minsOf(d.first) / 60) * 60)), hi = Math.max(...all.map((d) => Math.ceil((minsOf(d.last) + 1) / 60) * 60));
   const ymax = Math.max(1, ...all.flatMap((d) => [...d.slots.values()]));
   const dayNums = [...new Set(all.map((d) => d.day))].sort();
   return h('div.years',
+    h('h3', 'Each year'), yearSummary(years, seasons, onSetDue),
+    cumulativeChart(years, lo, hi),
+    addYearCard(onImport),
+    h('h3', 'Each day'),
     h('table.tbl', h('thead', h('tr', ['Year', 'Day', 'Date', 'Type', 'Cars', 'Boxes', 'First–last', `Busiest ${SLOT} min`, 'Avg wait', 'From'].map((x) => h('th', x)))),
       h('tbody', years.flatMap((y) => y.days.map((d, i) => h('tr',
         h('td', i === 0 ? h('b', y.year) : ''), h('td', `Day ${d.day}`),
@@ -432,5 +502,5 @@ function timeChart(slots, lo, hi, ymax, unit = '') {
     svg.append(g);
     if (m % 60 === 0) svg.append(el('text', { x, y: H - 5, class: 'axis' }, hhmm(m)));
   }
-  return h('div.chartwrap', svg);
+  return h('div.chartwrap.small', svg);
 }

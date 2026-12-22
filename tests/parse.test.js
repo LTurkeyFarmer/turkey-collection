@@ -199,3 +199,9 @@ test('matchFixes: a correction follows a message edited in WhatsApp (same time +
   const two = [...after, { at, sender: 'Al', text: 'another one same second' }];
   assert.deepEqual(matchFixes(two, saved).fixes, {}, 'ambiguous: not applied');
 });
+
+test('more than 4 boxes in one message is flagged (shop list at close of play)', () => {
+  const p = pickupsFromChat('[23/12/2026, 18:01:00] Al: Shop 401 402 403 404 405\n[23/12/2026, 17:00:00] Al: ABC 1 2 3 4', [], []);
+  assert.match(p[0].issues.join(), /5 box numbers in one message/);
+  assert.equal(p[1].issues.length, 0);
+});

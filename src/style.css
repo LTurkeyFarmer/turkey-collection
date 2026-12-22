@@ -188,7 +188,7 @@ aside.queue { background:#fff; border:1px solid var(--line); border-radius:var(-
 .chartwrap { min-height:300px; overflow-x:auto; background:#fff; border-radius:var(--r-card); padding:.5em; border:1px solid var(--line); }
 svg.chart { display:block; max-width:100%; }
 .slotpick input.hrs { width:auto; padding:.2em .4em; font:inherit; font-weight:700; }
-svg.chart .grid { stroke:rgba(23,34,45,.07); stroke-width:1; } svg.chart .axis { fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+svg.chart .grid { stroke:rgba(23,34,45,.07); stroke-width:1; } svg.chart { overflow:visible; } svg.chart .axis { fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
 svg.chart .bar { fill:var(--brand); } svg.chart .hit { fill:transparent; } svg.chart .barg:hover .bar { fill:var(--brand-d); } svg.chart .barg:hover .hit { fill:rgba(74,101,128,.08); }
 .tbl { width:100%; border-collapse:collapse; background:#fff; border-radius:var(--r-card); overflow:hidden; margin-top:.6em; font-size:.92em; box-shadow:0 0 0 1px var(--line); }
 .tbl th, .tbl td { text-align:left; padding:.45em .6em; border-bottom:1px solid var(--line); vertical-align:top; }
@@ -369,3 +369,10 @@ button.squash[aria-checked="true"] .sq-thumb { transform:translateX(1.25em); }
 button.squash.moving .sq-thumb { animation:squash .25s ease-in-out; }
 @keyframes squash { 0% { width:1.1em; } 45% { width:1.7em; height:.9em; margin-top:-.45em; } 100% { width:1.1em; } }
 @media (prefers-reduced-motion: reduce) { .sq-thumb { transition:none; } button.squash.moving .sq-thumb { animation:none; } }
+/* Tracker (Years tab): year summary + year-on-year lines */
+.yswatch { display:inline-block; width:.85em; height:.85em; border-radius:3px; vertical-align:-1px; }
+.ylegend { display:flex; flex-wrap:wrap; gap:1em; margin:.3em 0 .5em; font-weight:600; }
+svg.chart .yline { fill:none; stroke-width:2.5; stroke-linejoin:round; }
+svg.chart .daysep { stroke:var(--line); stroke-dasharray:4 4; }
+.chartwrap.small { min-height:0; }
+.yearsum input.duein { width:6em; padding:.2em .4em; font:inherit; min-height:0; }
