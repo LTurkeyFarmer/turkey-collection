@@ -4,7 +4,7 @@ import {
   demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
-import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, toCSV, fullName } from './parse.js';
+import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, hasItems, toCSV, fullName } from './parse.js';
 const parseWhatsAppText = (txt, n) => parseWhatsApp(txt)[n]?.text || '';
 import { dashboard, yearsView, slotMins } from './dashboard.js';
 import { topbar } from './chrome.js';
@@ -45,7 +45,7 @@ export function adminView(ctx) {
   }
 
   const dash = () => {
-    const picks = rematch(shown().map(orderToPickup), customers, spares);
+    const picks = rematch(shown().map(orderToPickup), customers, spares).filter((p) => p.source !== 'whatsapp' || hasItems(p));
     return h('div', settings?.testMode ? h('p.warnbox', 'Test mode: showing test check-ins only.') : null,
       !customers.length ? h('p.warnbox', picks.length
         ? 'No customer list yet: only cars, times and box numbers can be counted. Upload the list (Customers tab) and these pickups are matched to customers automatically.'
@@ -251,13 +251,13 @@ export function adminView(ctx) {
         skipped.length ? h('details', h('summary', `${plural(skipped.length, 'message')} marked Not a pickup`),
           h('div', skipped.map((n) => h('div.row', h('span.small', parseWhatsAppText(waResult.txt, n)),
             h('button.sm.ghost', { onclick: () => { delete waResult.fixes[n]; render(); } }, 'Undo'))))) : null,
-        dashboard(computeStats(customers, spares, r.pickups, new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render() }),
+        dashboard(computeStats(customers, spares, r.pickups.filter(hasItems), new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render() }),
         h('section.card', h('h3', 'Count these as collected'),
-          h('p.small', `Saves these ${r.pickups.length} pickups as collected: their boxes and extras come off the live dashboard totals, their customers are ticked off (and drop out of check-in search and the Not yet collected list), and the Years tab can compare them with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
+          h('p.small', `Saves these ${r.pickups.filter(hasItems).length} pickups as collected (messages with no box or extra are chat and are left out): their boxes and extras come off the live dashboard totals, their customers are ticked off (and drop out of check-in search and the Not yet collected list), and the Years tab can compare them with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
           settings?.testMode ? h('p.warnbox', 'Test mode is on: this is saved as test data, so Finish testing deletes it.') : null,
           h('button', { onclick: async () => {
-            if (!confirm(`Count ${r.pickups.length} pickups as collected${settings?.testMode ? ' (test data)' : ''}?${issues.length ? `\n\n${plural(issues.length, 'message')} still to check will be saved as read (only the box numbers found count).` : ''}`)) return;
-            try { const x = await saveWhatsAppHistory(r.pickups, customers, ctx.user, !!settings?.testMode); history = null; toast(`Saved ${x.saved}${x.replaced ? `, replaced ${x.replaced}` : ''} — see the Dashboard`, 5000); }
+            if (!confirm(`Count ${r.pickups.filter(hasItems).length} pickups as collected${settings?.testMode ? ' (test data)' : ''}?${issues.length ? `\n\n${plural(issues.length, 'message')} still to check will be saved as read (only the box numbers found count).` : ''}`)) return;
+            try { const x = await saveWhatsAppHistory(r.pickups.filter(hasItems), customers, ctx.user, !!settings?.testMode); history = null; toast(`Saved ${x.saved}${x.replaced ? `, replaced ${x.replaced}` : ''} — see the Dashboard`, 5000); }
             catch (e) { toast('Not saved: ' + e.message, 6000); }
           } }, 'Save — count as collected')),
         h('button.ghost', { onclick: () => download('whatsapp-pickups.csv', toCSV([['Time', 'Vehicle', 'Boxes', 'Spare boxes', 'Extras', 'Customers', 'Message', 'Problems'],

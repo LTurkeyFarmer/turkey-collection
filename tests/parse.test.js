@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares , rematch } from "../src/parse.js";
+import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares , rematch, hasItems } from "../src/parse.js";
 
 // Same shape as the owner's sample spreadsheet (Dec 2026), plus test boxes used in the sample chat.
 const rows = [
@@ -171,4 +171,11 @@ test('WhatsApp preview fixes: tags stripped, chatter flagged, corrections re-rea
   p = pickupsFromChat(chat, [], [], { 0: { text: 'AQU 501' } });
   assert.deepEqual([p[0].boxes, p[0].edited, p[0].issues], [['501'], true, []]);
   assert.equal(pickupsFromChat(chat, [], [], { 0: { skip: true } }).length, 4);
+});
+
+test('chat-only WhatsApp messages are not cars', () => {
+  const chat = '[21/12/2026, 14:04:03] Al: All done at Aquatic habitat\n[22/12/2026, 10:05:00] Al: GHI 15';
+  const p = pickupsFromChat(chat, [], []);
+  assert.deepEqual(p.map(hasItems), [false, true]);
+  assert.equal(computeStats([], [], p.filter(hasItems)).cars, 1);
 });

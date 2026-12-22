@@ -216,6 +216,10 @@ export function rematch(pickups, customers, spares = []) {
   });
 }
 
+/** A WhatsApp message with no box, spare or extra ("All done", "created this group") is chat, not a car (owner 22 Dec):
+ * never counted, saved or charted. */
+export const hasItems = (p) => !!((p.boxes || []).length || (p.spareBoxes || []).length || (p.extras || []).length);
+
 /** Whole chat -> pickups, with CANCEL lines removing earlier boxes.
  * fixes (admin's corrections in the preview, owner 22 Dec): { [message no.]: { text } (re-read as typed) | { skip } (not a
  * pickup) | { ok } (count as read, problems accepted) }. Each pickup carries its message number `n`. */

@@ -49,7 +49,8 @@ Check-in can no longer send a typed name to pickup. App text says "check-in", ne
 count on other devices (unseen = newer than this device's `turkey-chat-seen`). Today's messages only, `chat/{id}`
 {text ≤300, uid, name, at}; staff post as themselves, admins delete. For "who wants a cuppa", never for cars.
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
-uploaded in Admin → WhatsApp import previews the stats ("to check" rows: edit + Re-read / OK as is / Not a pickup); **Save — count as collected** stores one done order per message
+uploaded in Admin → WhatsApp import previews the stats ("to check" rows: edit + Re-read / OK as is / Not a pickup; a message with no box/extra is chat — never saved, counted
+or charted, and already-saved ones are ignored: `hasItems()`); **Save — count as collected** stores one done order per message
 (`source: 'whatsapp'`, `customerIds[]`, `extraOwners[]`, `test` = current mode — rules require it; published by owner
 22 Dec, owner's word) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
 **works without a customer list** (owner 22 Dec): saved box numbers/extra words are matched to

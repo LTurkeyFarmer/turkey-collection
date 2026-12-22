@@ -315,6 +315,7 @@ export function groupDays(orders) {
   const years = new Map();
   for (const o of orders) {
     if (o.status === 'cancelled') continue;
+    if (o.source === 'whatsapp' && !(o.boxes || []).length && !(o.spareBoxes || []).length && !(o.extras || []).length) continue; // chat, not a car
     const at = o.checkinAt?.toDate ? o.checkinAt.toDate() : o.checkinAt ? new Date(o.checkinAt) : null;
     if (!at) continue;
     const y = o.season || at.getFullYear();
