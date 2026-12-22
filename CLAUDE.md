@@ -90,7 +90,8 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
   workspace use `/usr/bin/google-chrome` (Playwright's own download is blocked). 18 checks pass (19 Dec 2026),
   incl. test mode finish and Years. Demo seeds two made-up past years of history.
 - Deploy: push to `main` → Action runs unit + rule tests, builds, publishes Pages. Version hash + `version.json`
-  self-reload (5 min / on open).
+  self-reload (5 min / on open) — every open screen reloads after a deploy, so avoid deploying during a live day; the reload
+  restores the scroll position (`restoreScroll()` in app.js, owner 22 Dec: admin kept jumping to the top).
 - Rules are NOT deployed by CI: after changing `firestore.rules`, the owner pastes it into Firebase console →
   Firestore → Rules → Publish. Say so explicitly whenever rules change.
 

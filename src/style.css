@@ -185,7 +185,7 @@ aside.queue { background:#fff; border:1px solid var(--line); border-radius:var(-
 .tvalue { font-size:1.75em; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.2; }
 .tsub { color:var(--muted); font-size:.85em; }
 .tile.ok .tvalue { color:var(--ok); } .tile.big .tvalue { color:var(--brand); }
-.chartwrap { overflow-x:auto; background:#fff; border-radius:var(--r-card); padding:.5em; border:1px solid var(--line); }
+.chartwrap { min-height:190px; overflow-x:auto; background:#fff; border-radius:var(--r-card); padding:.5em; border:1px solid var(--line); }
 svg.chart { display:block; max-width:100%; }
 .slotpick input.hrs { width:auto; padding:.2em .4em; font:inherit; font-weight:700; }
 svg.chart .grid { stroke:rgba(23,34,45,.07); stroke-width:1; } svg.chart .axis { fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }

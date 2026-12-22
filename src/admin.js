@@ -39,9 +39,13 @@ export function adminView(ctx) {
   }
   function render() {
     renderTabs();
-    const scrollY = window.scrollY;
+    // Keep the reader's place (owner 22 Dec: it kept jumping to the top). Live updates rebuild the tab; hold its old height
+    // until the new content (charts draw a frame later) has laid out, then restore the scroll position.
+    const scrollY = window.scrollY, keep = body.offsetHeight;
+    body.style.minHeight = keep + 'px';
     body.replaceChildren(({ dash, log, customers: custTab, years, whatsapp, staff: staffTab, settings: settingsTab })[tab]());
     window.scrollTo(0, scrollY);
+    requestAnimationFrame(() => requestAnimationFrame(() => { window.scrollTo(0, scrollY); body.style.minHeight = ''; }));
   }
 
   const dash = () => {

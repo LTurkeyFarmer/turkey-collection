@@ -27,6 +27,7 @@ document.addEventListener('visibilitychange', async () => {
 window.addEventListener('online', () => { if (!demo) enableNetwork(db).catch(() => {}); });
 
 // Self-update onto a new deploy (GitHub Pages caches files ~10 min). Never mid-way through using the screen.
+const SCROLL_KEY = 'turkey-scroll';
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 async function checkForUpdate() {
   if (BUILD === 'dev' || emulator) return;
@@ -34,12 +35,28 @@ async function checkForUpdate() {
     const { v } = await (await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })).json();
     if (!v || v === BUILD || sessionStorage.getItem('reloadedFor') === v) return;
     sessionStorage.setItem('reloadedFor', v);
+    sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ hash: location.hash, y: window.scrollY })); // come back to the same place
     const q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q + location.hash);
   } catch {}
 }
 checkForUpdate();
 setInterval(checkForUpdate, 5 * 60_000);
+
+// After a self-update reload, put the page back where it was (owner 22 Dec: admin kept jumping to the top). The screen
+// fills in as data arrives, so wait (up to 15 s) until it is tall enough; give up if the user scrolls first.
+(function restoreScroll() {
+  let saved; try { saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY)); } catch {}
+  sessionStorage.removeItem(SCROLL_KEY);
+  if (!saved || !saved.y || saved.hash !== location.hash) return;
+  const until = Date.now() + 15000;
+  const tick = () => {
+    if (window.scrollY > 0 && window.scrollY !== saved.y) return; // they've moved: leave it
+    if (document.documentElement.scrollHeight - window.innerHeight >= saved.y) { window.scrollTo(0, saved.y); if (Math.abs(window.scrollY - saved.y) < 2 && Date.now() > until - 13000) return; }
+    if (Date.now() < until) setTimeout(tick, 200);
+  };
+  setTimeout(tick, 200);
+})();
 
 const screen = (title, ...body) => h('main.center', h('img.logo-img', { src: 'logo.jpg', alt: 'Lydiard Turkeys' }), h('h1', title), ...body);
 
