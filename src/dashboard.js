@@ -417,9 +417,9 @@ function cumulativeChart(years, lo, hi, seasons) {
       for (let m = lo; m < hi; m += 120) svg.append(el('text', { x: x0 + ((m - lo) / SLOT) * sx, y: H - 18, class: 'axis' }, hhmm(m)));
     }
     years.forEach((yr, i) => {
-      // Share of the boxes ORDERED (owner 22 Dec: this year must not read 100% while boxes are still to go); falls back
-      // to boxes collected when a year has no boxes-ordered figure.
-      const got = yr.days.reduce((a, d) => a + d.boxes, 0), total = seasons?.[yr.year]?.boxesDue || got || 1;
+      // Share of that year's boxes COLLECTED (owner 22 Dec, second thought: share of ordered was unrepresentative —
+      // years collect different fractions). So every line ends at 100%, including this year's so far.
+      const total = yr.days.reduce((a, d) => a + d.boxes, 0) || 1;
       let acc = 0; const pts = [`${pad.l},${y(0)}`];
       const lastDay = yr.days.length - 1, lastM = Math.max(...[...yr.days[lastDay].bslots.keys()]);
       yr.days.forEach((d, di) => { for (let k = 0; k < perDay; k++) { if (di === lastDay && lo + k * SLOT > lastM) break; acc += d.bslots.get(lo + k * SLOT) || 0; pts.push(`${(pad.l + (di * perDay + k + 1) * sx).toFixed(1)},${y((acc / total) * 100).toFixed(1)}`); } });
@@ -432,9 +432,9 @@ function cumulativeChart(years, lo, hi, seasons) {
   if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } })).observe(wrap);
   else requestAnimationFrame(draw);
   return h('div.daygroup', h('h3', 'Year on year'),
-    h('p.small', 'Running share of each year\'s boxes ordered that had gone, through Day 1 then Day 2. A steeper line = an earlier rush; a line ending below 100% = boxes still to go (or no boxes-ordered figure typed in above).'),
+    h('p.small', 'Running share of each year\'s collected boxes, through Day 1 then Day 2: 100% = every box that went that year. A steeper line = an earlier rush. This year\'s line covers the boxes gone so far.'),
     h('div.ylegend', years.map((yr, i) => { const due = seasons?.[yr.year]?.boxesDue, got = yr.days.reduce((a, d) => a + d.boxes, 0);
-      return h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year, h('span.small', due ? ` ${Math.round(got / due * 100)}% of ${due}` : ' (of collected)')); })), wrap);
+      return h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year, h('span.small', ` ${got} boxes${due ? ` (${Math.round(got / due * 100)}% of ${due} ordered)` : ''}`)); })), wrap);
 }
 
 export function yearsView({ orders, seasons }, { onImport = null, onSetDue = null } = {}) {
