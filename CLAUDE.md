@@ -51,6 +51,8 @@ count on other devices (unseen = newer than this device's `turkey-chat-seen`). T
 uploaded in Admin → WhatsApp import previews the stats; **Save — count as collected** stores one done order per message
 (`source: 'whatsapp'`, `customerIds[]`, `extraOwners[]`, `test` = current mode — rules require it; published by owner
 22 Dec, owner's word) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
+**works without a customer list** (owner 22 Dec): saved box numbers/extra words are matched to
+whatever list is loaded later at read time (`rematch()` in parse.js; check-in links by box number); dashboard shows boxes/cars only until then;
 re-saving the same year (same mode) replaces the earlier import; Finish testing deletes a test-mode import.
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
 orders. Settings → **Wipe test data** (stay in test mode) / **Finish testing** (wipe + off), type DELETE: deletes
@@ -90,15 +92,11 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
 - Rules are NOT deployed by CI: after changing `firestore.rules`, the owner pastes it into Firebase console →
   Firestore → Rules → Publish. Say so explicitly whenever rules change.
 
-## Current state (19 Dec 2026)
-- Code complete for v1; demo mode works. Restyle (Look, above) merged to main 19 Dec at the owner's request, before the
-  real-device test — check the iPad/phone screens on the real devices. Collection day is around **Tue 22 Dec 2026**.
-- Firebase project created and web config filled in `src/config.js` (19 Dec, from the owner's screenshot — if
-  sign-in says "API key not valid", re-check the apiKey characters against the console).
-  `GOOGLE_CLIENT_ID` set (19 Dec; client 481172829238-…, origin https://lturkeyfarmer.github.io added by owner).
-  Owner reported 19 Dec "all sorted": SETUP steps 2–5, latest rules published, owner claimed, customer list
-  uploaded (owner's word; Claude can't see the console).
-- Boss may not adopt it this year → WhatsApp import is the fallback.
+## Current state (22 Dec 2026 — collection day)
+- v1 live; setup, owner claim and rules done (owner's word; Claude can't see the console). Setup detail: docs/SETUP.md.
+- 22 Dec: app still in TEST MODE with the sample list. Real cars checked in now are test data and Finish testing deletes
+  them — before the first real car: Finish testing → upload real list → assign spares. Not confirmed.
+- Boss may not adopt it this year → WhatsApp import (works with or without the list) is the fallback.
 - Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`).
 
 ## Decisions and why
@@ -132,8 +130,8 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
   (not in the repo) → **Finish testing** (customer list ticked) → upload the REAL list (with Phone/Email/Notes) → then assign spares. Not confirmed. Check iPad ping
   (Start tap, silent switch off) and Wake Lock (iPadOS 16.4+).
 - Confirm with owner: should check-in block a second check-in for a fully collected customer (now: warns only)?
-- Re-upload of the customer list keeps old orders matched by spreadsheet row id (`r<row>`): if rows move,
-  dashboard matching breaks — warned in the UI. Consider matching by box number instead.
+- Re-upload of the customer list keeps check-in orders matched by row id (`r<row>`): if rows move, matching breaks —
+  warned in the UI. WhatsApp imports already rematch by box number (`rematch()`); extend that to app orders?
 - 2027: butchery stage (docs/BUTCHERY-PLAN.md).
 
 ## Pitfalls

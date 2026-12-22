@@ -174,7 +174,7 @@ export async function saveWhatsAppHistory(pickups, customers, user, testMode = f
 
 /** Order -> the shape computeStats() uses (same as a WhatsApp pickup). */
 export const orderToPickup = (o) => ({
-  at: asDate(o.checkinAt), doneAt: asDate(o.doneAt), status: o.status, reg: o.reg,
+  at: asDate(o.checkinAt), doneAt: asDate(o.doneAt), status: o.status, reg: o.reg, source: o.source,
   boxes: o.boxes || [], spareBoxes: o.spareBoxes || [],
   extras: (o.extras || []).map((item, i) => ({ item, customerId: o.extraOwners?.[i] ?? o.customerId })),
   customerIds: o.customerIds?.length ? o.customerIds : o.customerId ? [o.customerId] : [],

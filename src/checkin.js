@@ -33,7 +33,9 @@ export function checkinView(ctx) {
     }
     return m;
   };
-  const custOrders = (c) => orders.filter((o) => (o.customerId === c.id || o.customerIds?.includes(c.id)) && o.status !== 'cancelled');
+  // Linked by id, or by a box number on the order (WhatsApp imports saved before the list existed carry box numbers only).
+  const custOrders = (c) => orders.filter((o) => o.status !== 'cancelled'
+    && (o.customerId === c.id || o.customerIds?.includes(c.id) || (o.source === 'whatsapp' && (o.boxes || []).some((b) => c.boxes.includes(b)))));
   // Search hides customers whose whole order has already been through check-in (collected or at pickup): the space
   // is for people still to come (owner, 19 Dec). A returning customer isn't found → "Not on the list?" alerts admin.
   const findable = (q) => { const bs = boxState(); return searchCustomers(customers, q).filter((c) => !(custOrders(c).length && c.boxes.every((b) => bs.has(b)))); };

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares } from '../src/parse.js';
+import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares , rematch } from "../src/parse.js";
 
 // Same shape as the owner's sample spreadsheet (Dec 2026), plus test boxes used in the sample chat.
 const rows = [
@@ -133,4 +133,18 @@ test('contact columns: phone and email under common header names', () => {
 test('phone numbers saved by Excel as numbers get their leading 0 back', () => {
   const { customers } = parseCustomerRows([['Name', 'Surname', 'Mobile', 'Box Number'], ['A', 'B', 7700900123, 1], ['C', 'D', 447700900123, 2], ['E', 'F', '01793 123456', 3]]);
   assert.deepEqual(customers.map((c) => c.phone), ['07700900123', '+447700900123', '01793 123456']);
+});
+
+test('WhatsApp import without a customer list: counted by box, matched when the list arrives', () => {
+  const chat = '22/12/2026, 10:01 - Al: ABC 1\n22/12/2026, 10:05 - Al: XYZ 2 beef\n22/12/2026, 10:09 - Al: KLM 3';
+  const picks = pickupsFromChat(chat, [], []);
+  assert.equal(picks.length, 3);
+  assert.ok(picks.every((p) => !p.issues.some((i) => /not on the customer list/.test(i))), 'no "not on list" noise without a list');
+  const bare = computeStats([], [], picks);
+  assert.equal(bare.boxesSeen, 3); assert.equal(bare.cars, 3); assert.equal(bare.extrasSeen.Beef, 1);
+  const { customers } = parseCustomerRows([['First Name', 'Surname', 'Box Number'], ['Ann', 'Archer', '1'], ['Bob', 'Byrne', '2, Beef'], ['Cy', 'Carr', '4']]);
+  const saved = picks.map((p) => ({ ...p, source: 'whatsapp', status: 'done', customerIds: [], extras: p.extras.map((e) => ({ item: e.item, customerId: null })) }));
+  const s = computeStats(customers, [], rematch(saved, customers));
+  assert.equal(s.collected, 2); assert.equal(s.customers.done, 2); assert.equal(s.extras.Beef.gone, 1);
+  assert.deepEqual(s.unknownBoxes, ['3']);
 });

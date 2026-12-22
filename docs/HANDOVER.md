@@ -36,6 +36,11 @@ iPhone export `_chat.txt` inside the zip: `[19/12/2026, 06:35:33] David: ATC 45`
 `19/12/2026, 14:05 - Jo: KCF 65` also parsed. First word = vehicle marker; numbers = boxes; Beef/Lamb = extras
 (matched to the customer whose box is on the same line, else by a surname word, else flagged "whose?");
 `CANCEL 45` removes box 45 from earlier lines. Unknown boxes and unparsed words are listed for checking.
+Import **without a customer list** (owner 22 Dec): nothing is flagged "not on the list"; saved orders keep the box
+numbers and extra words as typed (`customerIds` empty). `rematch()` in `src/parse.js` matches them against whatever list
+is loaded when the dashboard is drawn, so a list uploaded (or re-uploaded) later ticks the right customers; check-in links
+a WhatsApp order to a customer by box number. Until a list exists the dashboard shows boxes collected, extras, cars,
+times and busiest slots only. The Log still shows the name stored at save time (blank for list-less imports).
 
 ## Screens
 - Check-in: `src/checkin.js`. Boxes already collected/queued are not pre-ticked; second check-in for the same

@@ -10,17 +10,24 @@ const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel'
 export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
   const s = stats;
   odoScope = title;
+  // No customer list yet (WhatsApp import saved first, owner 22 Dec): only what box numbers and cars can say.
+  const noList = !s.customers.total && !s.spares.total;
+  const top = noList
+    ? h('div.tiles',
+      tile('Boxes collected', s.boxesSeen, 'distinct box numbers'),
+      ...Object.entries(s.extrasSeen).map(([k, n]) => tile(k, n, 'collected')))
+    : null;
   return h('div.dash',
     title && h('h2', title),
-    h('div.tiles',
+    top || h('div.tiles',
       tile('Boxes due', s.due, `${plural(s.customers.total, 'customer')}`),
       tile('Collected', s.collected, `${pct(s.collected, s.due)}%`, '.ok'),
       live && tile('At pickup now', s.inQueue, s.queueNow ? `${plural(s.queueNow, 'car')} waiting` : 'none waiting'),
       tile('Remaining', s.remaining, `${pct(s.remaining, s.due)}%`, '.big'),
       sparesTile(s.spares),
       ...Object.entries(s.extras).map(([k, v]) => tile(k, `${v.gone} / ${v.due}`, `${v.due - v.gone} still to go`))),
-    sparesList(s.spares, live ? onAssignSpare : null, customers),
-    h('div.donuts',
+    noList ? null : sparesList(s.spares, live ? onAssignSpare : null, customers),
+    noList ? null : h('div.donuts',
       donut('Boxes', [
         { label: 'Still in stock', value: s.remaining, cls: 'k-stock' },
         live && { label: 'At pickup now', value: s.inQueue, cls: 'k-pickup' },
@@ -31,7 +38,7 @@ export function dashboard(stats, { title = '', live = true, green = 3, amber = 5
         { label: 'All collected', value: s.customers.done, cls: 'k-done' }], 'customers'),
       itemBars(s)),
     h('div.tiles',
-      tile('Customers done', s.customers.done, `${s.customers.part} part · ${s.customers.none} not yet`),
+      noList ? null : tile('Customers done', s.customers.done, `${s.customers.part} part · ${s.customers.none} not yet`),
       tile('Cars', s.cars, s.firstAt ? `${fmtTime(s.firstAt)}–${fmtTime(s.lastAt)}` : ''),
       tile('Cars per hour', s.carsPerHour ? s.carsPerHour.toFixed(1) : '–', 'average'),
       live && tile('Avg wait', fmtDur(s.avgWaitSec), `longest ${fmtDur(s.maxWaitSec)}`),
@@ -39,8 +46,8 @@ export function dashboard(stats, { title = '', live = true, green = 3, amber = 5
     h('h3', `Cars checked in per ${s.slotMins} minutes`),
     chart(s.slots),
     s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', fmtTime(b.at)), ` (${plural(b.cars, 'car')})`])) : null,
-    s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
-    notCollected(s, contacted, onContacted));
+    !noList && s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
+    noList ? null : notCollected(s, contacted, onContacted));
 }
 
 // Longest current wait: ticks every second and takes the pickup screen's border colours (blue = nobody waiting).

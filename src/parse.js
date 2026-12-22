@@ -166,7 +166,7 @@ export function messageToPickup(msg, index) {
   for (const t of tokens) {
     if (isNumberBox(t)) {
       const k = boxKey(t), hit = index.box.get(k);
-      if (!hit) { res.issues.push(`Box ${k} is not on the customer list`); res.boxes.push(k); }
+      if (!hit) { if (index.box.size) res.issues.push(`Box ${k} is not on the customer list`); res.boxes.push(k); }
       else if (hit.spare) res.spareBoxes.push(k);
       else { res.boxes.push(k); ids.add(hit.customer.id); }
     } else if (index.extraOwners.has(lc(t))) extraWords.push(niceExtra(t));
@@ -184,6 +184,30 @@ export function messageToPickup(msg, index) {
   res.customerIds = [...ids];
   if (!res.cancel && !res.boxes.length && !res.spareBoxes.length && !res.extras.length) res.issues.push('No box numbers');
   return res;
+}
+
+/**
+ * WhatsApp imports can be saved before the customer list exists (owner, 22 Dec). Their box numbers and extra words are
+ * stored as typed; this matches them to whatever list is loaded NOW, so a list uploaded later (or re-uploaded with rows
+ * moved) still ticks the right customers. Other pickups pass through unchanged.
+ */
+export function rematch(pickups, customers, spares = []) {
+  if (!customers.length) return pickups;
+  const index = buildIndex(customers, spares);
+  return pickups.map((p) => {
+    if (p.source !== 'whatsapp') return p;
+    const ids = new Set(); // computeStats sorts spare numbers out of boxes itself
+    for (const b of p.boxes || []) { const hit = index.box.get(b); if (hit?.customer) ids.add(hit.customer.id); }
+    for (const c of customers) if (c.boxes.some((b) => (p.spareBoxes || []).includes(b))) ids.add(c.id); // reserved spares
+    const extras = (p.extras || []).map((e) => {
+      let owners = index.extraOwners.get(lc(e.item)) || [];
+      if (ids.size) owners = owners.filter((c) => ids.has(c.id));
+      const id = owners.length === 1 ? owners[0].id : null;
+      if (id) ids.add(id);
+      return { item: e.item, customerId: id };
+    });
+    return { ...p, extras, customerIds: [...ids] };
+  });
 }
 
 /** Whole chat -> pickups, with CANCEL lines removing earlier boxes. */
@@ -268,6 +292,8 @@ export function computeStats(customers, spares, pickups, now = new Date(), slotM
     queueNow: waiting.length,
     longestWaitingSec: waiting.length ? Math.max(...waiting.map((p) => (now - p.at) / 1000)) : null,
     oldestWaitingAt: waiting.length ? new Date(Math.min(...waiting.map((p) => +p.at))) : null,
+    boxesSeen: new Set([...gone, ...queued, ...spareGone, ...spareQueued]).size,
+    extrasSeen: live.flatMap((p) => (p.extras || []).map((e) => niceExtra(e.item))).reduce((m, k) => ({ ...m, [k]: (m[k] || 0) + 1 }), {}),
     unknownBoxes: [...new Set(live.flatMap((p) => p.boxes).filter((b) => !allBoxes.includes(b) && !spareSet.has(b)))],
   };
 }
