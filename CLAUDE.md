@@ -152,6 +152,7 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
 - Check-in inputs (vehicle, name search, add box) have autocorrect/autocomplete/spellcheck off via `noAssist()` as
   attributes (owner, 19 Dec). Never pass `autocorrect` through `h()` props: Safari's property is boolean, 'off' = on.
   iOS may still show the predictive bar on some keyboards; it only inserts if tapped.
+- Global `button` has `min-height:44px` (finger size): small controls (the Bars/Line `button.squash`) must set `min-height:0`.
 - `.pickup`, `.done`, `.idle` are screen/state classes — never reuse them on small elements (a `.sw.pickup` swatch
   went `position:fixed`). Dashboard chart colours: `--c-stock/--c-pickup/--c-done` (validated for colour blindness),
   separate from the wait colours. `h()` treats a first child of 0 as content (`props != null`; it used to vanish). `h()` has no `#id`
