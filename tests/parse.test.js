@@ -158,3 +158,17 @@ test('cars chart: any interval, counted from midnight', () => {
   assert.equal(s7.slots.reduce((a, x) => a + x.cars, 0), 4);
   assert.equal(s7.slots[0].at.getHours() * 60 + s7.slots[0].at.getMinutes(), 595, '7-min bars start at 9:55 (85 × 7)');
 });
+
+test('WhatsApp preview fixes: tags stripped, chatter flagged, corrections re-read, skip and OK', () => {
+  const chat = ['[20/12/2026, 14:04:03] Group: \u200eChris created this group.', '[22/12/2026, 09:56:45] Al: All done at Aquatic habitat',
+    '[22/12/2026, 09:58:27] Al: Walking 178 please bring down to shop', '[22/12/2026, 11:03:35] Al: ZGX 433 \u200e<This message was edited>',
+    '[22/12/2026, 11:05:00] Al: KLM 2 3 left at shop', '[22/12/2026, 11:06:00] Al: UHM SAGE 376 CAPLE 496'].join('\n');
+  let p = pickupsFromChat(chat, [], []);
+  assert.equal(p.length, 5, 'group-created line dropped; "left at shop" with numbers kept');
+  assert.deepEqual(p.filter((x) => x.issues.length).map((x) => x.n), [0], 'only "All done" to check');
+  assert.equal(p.find((x) => x.reg === 'ZGX').text, 'ZGX 433');
+  assert.deepEqual(p.find((x) => x.reg === 'UHM').boxes, ['376', '496']);
+  p = pickupsFromChat(chat, [], [], { 0: { text: 'AQU 501' } });
+  assert.deepEqual([p[0].boxes, p[0].edited, p[0].issues], [['501'], true, []]);
+  assert.equal(pickupsFromChat(chat, [], [], { 0: { skip: true } }).length, 4);
+});

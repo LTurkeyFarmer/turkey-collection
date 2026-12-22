@@ -345,3 +345,7 @@ label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } l
 .slotpick { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.3em; font-weight:400; }
 .slotpick input.slotmins { width:4.5em; padding:.2em .4em; font:inherit; font-weight:700; }
 .slotpick button[aria-pressed="true"] { background:var(--brand); color:#fff; border-color:var(--brand); }
+/* WhatsApp import: fix a message in the preview */
+.watable input.wafix { width:100%; min-width:14em; font:inherit; padding:.3em .45em; }
+.watable td.wabtns { white-space:nowrap; }
+.watable td.wabtns button { margin:0 .2em .2em 0; }

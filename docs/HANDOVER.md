@@ -36,6 +36,11 @@ iPhone export `_chat.txt` inside the zip: `[19/12/2026, 06:35:33] David: ATC 45`
 `19/12/2026, 14:05 - Jo: KCF 65` also parsed. First word = vehicle marker; numbers = boxes; Beef/Lamb = extras
 (matched to the customer whose box is on the same line, else by a surname word, else flagged "whose?");
 `CANCEL 45` removes box 45 from earlier lines. Unknown boxes and unparsed words are listed for checking.
+**Fixing messages in the preview** (owner 22 Dec): each "to check" row has the text in a box → **Re-read** (corrected
+text, this import only), **OK as is** (count what was found), **Not a pickup** (chatter; Undo in "marked Not a pickup").
+Corrections are `fixes[n]` passed to `pickupsFromChat()`. WhatsApp tags like `<This message was edited>` are stripped;
+system lines ("created this group", "left") are dropped only when they have no digits. Extra words don't flag a message
+that has box numbers; extras-only messages with a sentence ("Peter Gray on his way… beef") are flagged.
 Import **without a customer list** (owner 22 Dec): nothing is flagged "not on the list"; saved orders keep the box
 numbers and extra words as typed (`customerIds` empty). `rematch()` in `src/parse.js` matches them against whatever list
 is loaded when the dashboard is drawn, so a list uploaded (or re-uploaded) later ticks the right customers; check-in links

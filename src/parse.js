@@ -121,7 +121,9 @@ export function searchCustomers(customers, q) {
 // iPhone: [19/12/2026, 06:35:33] David: ATC 45      Android: 19/12/2026, 06:35 - David: ATC 45
 const IOS = /^\[(\d{1,2})\/(\d{1,2})\/(\d{2,4}),? (\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?\] ([^:]+): ([\s\S]*)$/i;
 const AND = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4}),? (\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]\.?m\.?)?\s+-\s+([^:]+): ([\s\S]*)$/i;
-const SYSTEM = /(created group|created the group|end-to-end encrypted|added|left|joined using|changed the|message was deleted|<Media omitted>|image omitted|deleted this message)/i;
+const SYSTEM = /(created group|created (the|this) group|end-to-end encrypted|added|left|joined using|changed the|message was deleted|<Media omitted>|image omitted|deleted this message)/i;
+// WhatsApp's own tags inside a message (owner's export, 22 Dec): removed before reading.
+const TAGS = /<\s*this message was edited\s*>|<\s*media omitted\s*>/gi;
 
 /** Text of _chat.txt -> [{at: Date, sender, text}]; continuation lines are joined to the previous message. */
 export function parseWhatsApp(txt) {
@@ -133,12 +135,12 @@ export function parseWhatsApp(txt) {
       let [, d, mo, y, hh, mm, ss, ap, sender, text] = m;
       y = +y < 100 ? 2000 + +y : +y; hh = +hh;
       if (ap) { const pm = /p/i.test(ap); if (pm && hh < 12) hh += 12; if (!pm && hh === 12) hh = 0; }
-      out.push({ at: new Date(y, +mo - 1, +d, hh, +mm, +(ss || 0)), sender: sender.trim(), text: text.trim() });
+      out.push({ at: new Date(y, +mo - 1, +d, hh, +mm, +(ss || 0)), sender: sender.trim(), text: text.replace(TAGS, '').trim() });
     } else if (out.length && line.trim()) {
-      out[out.length - 1].text += '\n' + line.trim();
+      out[out.length - 1].text = (out[out.length - 1].text + '\n' + line.replace(TAGS, '').trim()).trim();
     }
   }
-  return out.filter((m) => !SYSTEM.test(m.text));
+  return out.filter((m) => m.text && !(SYSTEM.test(m.text) && !/\d/.test(m.text)));
 }
 
 /**
@@ -159,7 +161,7 @@ export function buildIndex(customers, spares = []) {
 
 export function messageToPickup(msg, index) {
   const tokens = msg.text.replace(/[,&+/]/g, ' ').replace(/\b(box(es)?|and|no\.?)\b/gi, ' ').split(/\s+/).filter(Boolean);
-  const res = { at: msg.at, sender: msg.sender, text: msg.text, reg: '', boxes: [], spareBoxes: [], extras: [], customerIds: [], issues: [], cancel: false };
+  const res = { at: msg.at, sender: msg.sender, text: msg.text, reg: '', boxes: [], spareBoxes: [], extras: [], customerIds: [], issues: [], words: [], cancel: false };
   if (!tokens.length) { res.issues.push('Empty message'); return res; }
   if (/^cancel$/i.test(tokens[0])) { res.cancel = true; tokens.shift(); } else res.reg = tokens.shift().toUpperCase();
   const ids = new Set(), extraWords = [], nameWords = [];
@@ -172,17 +174,21 @@ export function messageToPickup(msg, index) {
     } else if (index.extraOwners.has(lc(t))) extraWords.push(niceExtra(t));
     else if (index.names.has(lc(t))) nameWords.push(lc(t));
     else if (/^(beef|lamb|pork|ham|gammon|chicken|duck|goose)$/i.test(t)) extraWords.push(niceExtra(t));
-    else res.issues.push(`Didn't understand "${t}"`);
+    else res.words.push(t);
   }
   for (const e of extraWords) {
     let owners = index.extraOwners.get(lc(e)) || [];
     if (ids.size) owners = owners.filter((c) => ids.has(c.id));
     if (owners.length > 1 && nameWords.length) owners = owners.filter((c) => nameWords.some((n) => lc(c.surname) === n || lc(c.first) === n));
     if (owners.length === 1) { ids.add(owners[0].id); res.extras.push({ item: e, customerId: owners[0].id }); }
-    else { res.extras.push({ item: e, customerId: null }); res.issues.push(owners.length ? `${e}: ${owners.length} customers have ${e} — whose?` : `${e}: no customer has ${e} on the list`); }
+    else { res.extras.push({ item: e, customerId: null }); if (index.box.size) res.issues.push(owners.length ? `${e}: ${owners.length} customers have ${e} — whose?` : `${e}: no customer has ${e} on the list`); }
   }
   res.customerIds = [...ids];
-  if (!res.cancel && !res.boxes.length && !res.spareBoxes.length && !res.extras.length) res.issues.push('No box numbers');
+  if (!res.cancel && !res.boxes.length && !res.spareBoxes.length && !res.extras.length) res.issues.push('No box numbers — fix the text, or mark it Not a pickup');
+  // Extras with no box and a sentence round them ("Peter Gray on his way… beef") may be news, not a pickup.
+  if (!res.cancel && !res.boxes.length && !res.spareBoxes.length && res.extras.length && res.words.length > 2) res.issues.push('Extras only, no box number — a pickup, or just news?');
+  // Other words ("please bring down to shop", names without a list) don't stop a message with boxes counting.
+  if (res.words.length && res.issues.length) res.issues.push(`Didn't understand: ${res.words.join(' ')}`);
   return res;
 }
 
@@ -210,12 +216,19 @@ export function rematch(pickups, customers, spares = []) {
   });
 }
 
-/** Whole chat -> pickups, with CANCEL lines removing earlier boxes. */
-export function pickupsFromChat(txt, customers, spares) {
+/** Whole chat -> pickups, with CANCEL lines removing earlier boxes.
+ * fixes (admin's corrections in the preview, owner 22 Dec): { [message no.]: { text } (re-read as typed) | { skip } (not a
+ * pickup) | { ok } (count as read, problems accepted) }. Each pickup carries its message number `n`. */
+export function pickupsFromChat(txt, customers, spares, fixes = {}) {
   const index = buildIndex(customers, spares);
   const list = [];
-  for (const m of parseWhatsApp(txt)) {
+  for (const [n, m0] of parseWhatsApp(txt).entries()) {
+    const fx = fixes[n] || {};
+    if (fx.skip) continue;
+    const m = fx.text != null ? { ...m0, text: fx.text } : m0;
     const p = messageToPickup(m, index);
+    p.n = n; p.original = m0.text; p.edited = fx.text != null && fx.text !== m0.text;
+    if (fx.ok) p.issues = [];
     if (p.cancel) {
       const gone = new Set([...p.boxes, ...p.spareBoxes]);
       for (const q of list) { q.boxes = q.boxes.filter((b) => !gone.has(b)); q.spareBoxes = q.spareBoxes.filter((b) => !gone.has(b)); }
