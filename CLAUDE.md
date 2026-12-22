@@ -31,7 +31,7 @@ CSS `zoom`, per device `turkey-admin-zoom`; ≥1000px the dashboard is one 8-col
 big donut + legend sized to the card; named container `dash` — an unnamed one breaks when `.donutcard` is also a container): live dashboard (boxes due / collected / at pickup / remaining,
 spares, extras, customers done/part/none, cars per N min (any 1–240, typed or 5/10/15/30/60, per device `turkey-admin-slot`, bars from midnight; one chart per day
 within opening hours, default 10:00–18:00, per device `turkey-admin-hours`, widened only if a car came outside them; redrawn to the card's width; 300px tall, grid every whole step;
-Bars/Line squash toggle per device `turkey-admin-charttype`; "ResizeObserver loop" notices are not toasted), busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
+Bars/Line squash toggle per device `turkey-admin-charttype`; slots are periods: hover + Busiest say "10:00–10:15", axis times sit on the bar boundaries with a tick (owner 22 Dec); "ResizeObserver loop" notices are not toasted), busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
 **Mark contacted** ticks with time + who, Hide contacted, CSV — for the end-of-day-2 reminder round); donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
 ticking each second with the pickup border colours; **Spare turkeys** tile → "See list" opens box / weight / status

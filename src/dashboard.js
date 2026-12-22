@@ -55,7 +55,7 @@ export function dashboard(stats, { title = '', live = true, onSlot = null, green
       live && waitTile(s.oldestWaitingAt, green, amber)),
     onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot), hoursPicker(onSlot), typeToggle(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
     chart(s.slots, s.slotMins),
-    s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', fmtTime(b.at)), ` (${plural(b.cars, 'car')})`])) : null,
+    s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', period(b.at, s.slotMins)), ` (${plural(b.cars, 'car')})`])) : null,
     !noList && s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
     noList ? null : notCollected(s, contacted, onContacted));
 }
@@ -137,6 +137,8 @@ function hoursPicker(onSlot) {
   from.addEventListener('change', set); to.addEventListener('change', set);
   return h('span.slotpick', ' · open ', from, ' to ', to);
 }
+// A slot is a period, not a moment (owner 22 Dec): "10:00–10:15".
+const period = (at, mins) => `${fmtTime(at)}–${fmtTime(new Date(+at + mins * 60000))}`;
 function chartDays(slots, slotMins) {
   const [a, b] = openHours(), days = new Map();
   for (const sl of slots) {
@@ -160,7 +162,7 @@ function chart(slots, slotMins = 15) {
   const days = chartDays(slots, slotMins);
   if (!days.length) return h('p.hint', 'No cars yet.');
   const many = days.length > 1;
-  return h('div', days.map((d) => h('div.daychart', many ? h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))) : null, barChart(d.slots))));
+  return h('div', days.map((d) => h('div.daychart', many ? h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))) : null, barChart(d.slots, slotMins))));
 }
 // Sized to its card (owner 22 Dec: "dynamic size"): redrawn at the card's real width whenever it changes (window, zoom).
 // Chart height and Bars/Line toggle (owner 22 Dec), the choice kept per device.
@@ -176,7 +178,7 @@ function typeToggle(onSlot) {
   } }, h('span.sq-thumb'));
   return h('span.slotpick.sqwrap', ' · ', h(on ? 'span.sq-l' : 'span.sq-l.on', 'Bars'), btn, h(on ? 'span.sq-l.on' : 'span.sq-l', 'Line'));
 }
-function barChart(slots) {
+function barChart(slots, mins = 15) {
   const wrap = h('div.chartwrap');
   const draw = () => {
     const W = Math.max(240, Math.floor(wrap.clientWidth - 16) || 640), H = CHART_H, pad = { l: 28, b: 26, t: 12 };
@@ -201,9 +203,9 @@ function barChart(slots) {
       const r = Math.min(4, w / 2);
       if (sl.cars && !line) g.append(el('path', { d: `M${x},${H - pad.b} V${top + r} a${r},${r} 0 0 1 ${r},-${r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${H - pad.b} Z`, class: 'bar' }));
       if (line && sl.cars) g.append(el('circle', { cx: pad.l + i * bw + bw / 2, cy: top, r: 3.5, class: 'dot' }));
-      g.append(el('title', {}, `${fmtTime(sl.at)}: ${sl.cars} car${sl.cars === 1 ? '' : 's'}`));
+      g.append(el('title', {}, `${period(sl.at, mins)}: ${sl.cars} car${sl.cars === 1 ? '' : 's'}`));
       svg.append(g);
-      if (i % every === 0) svg.append(el('text', { x: pad.l + i * bw + bw / 2, y: H - 8, 'text-anchor': 'middle', class: 'axis' }, fmtTime(sl.at)));
+      if (i % every === 0) { svg.append(el('line', { x1: pad.l + i * bw, x2: pad.l + i * bw, y1: H - pad.b, y2: H - pad.b + 4, class: 'tick' })); svg.append(el('text', { x: pad.l + i * bw, y: H - 8, 'text-anchor': i ? 'middle' : 'start', class: 'axis' }, fmtTime(sl.at))); }
     });
     if (line) {
       const pts = slots.map((sl, i) => `${(pad.l + i * bw + bw / 2).toFixed(1)},${y(sl.cars).toFixed(1)}`);
@@ -393,7 +395,7 @@ function yearSummary(years, seasons, onSetDue) {
       }
       return h('tr', h('td', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` })), h('td', h('b', y.year)), h('td', y.days.length), h('td', cars), h('td', boxes),
         h('td', dueCell), h('td', due ? `${Math.round((boxes / due) * 100)}%` : '–'),
-        h('td', slots[0] ? `Day ${slots[0].d.day} ${hhmm(slots[0].m)} (${slots[0].v})` : '–'), h('td', half || '–'),
+        h('td', slots[0] ? `Day ${slots[0].d.day} ${hhmm(slots[0].m)}–${hhmm(slots[0].m + SLOT)} (${slots[0].v})` : '–'), h('td', half || '–'),
         h('td', waits.length ? fmtDur(waits.reduce((a, d) => a + d.avgWait, 0) / waits.length) : '–'),
         h('td', [...new Set(y.days.map((d) => d.source))].join(', ')));
     })));
@@ -456,7 +458,7 @@ export function yearsView({ orders, seasons }, { onImport = null, onSetDue = nul
         h('td', i === 0 ? h('b', y.year) : ''), h('td', `Day ${d.day}`),
         h('td', d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })),
         h('td', d.weekend ? 'Weekend' : 'Weekday'), h('td', d.cars), h('td', d.boxes), h('td', `${fmtTime(d.first)}–${fmtTime(d.last)}`),
-        h('td', d.peak ? `${hhmm(d.peak.at)} (${d.peak.cars})` : '–'), h('td', fmtDur(d.avgWait)), h('td', d.source)))))),
+        h('td', d.peak ? `${hhmm(d.peak.at)}–${hhmm(d.peak.at + SLOT)} (${d.peak.cars})` : '–'), h('td', fmtDur(d.avgWait)), h('td', d.source)))))),
     h('div.tiles', years.map((y) => {
       const s = seasons?.[y.year];
       const got = y.days.reduce((a, d) => a + d.boxes, 0);
@@ -486,7 +488,7 @@ function dayTypeProfiles(all, lo, hi) {
   });
   return h('div.daygroup', h('h3', 'Weekday vs weekend'),
     h('p.small', `Share of the day's cars per ${BLOCK} minutes (%), averaged over every pickup day of that type, side by side.`),
-    prof.map((p) => h('p.small', h('b', p.label), ` · ${plural(p.n, 'day')} · busiest ${p.peak ? hhmm(p.peak[0]) : '–'} · half the cars in by ${p.half != null ? hhmm(p.half) : '–'}`)),
+    prof.map((p) => h('p.small', h('b', p.label), ` · ${plural(p.n, 'day')} · busiest ${p.peak ? `${hhmm(p.peak[0])}–${hhmm(p.peak[0] + SLOT)}` : '–'} · half the cars in by ${p.half != null ? hhmm(p.half) : '–'}`)),
     (() => { const ser = prof.map((p, i) => ({ label: p.label, colour: ['#0072B2', '#E69F00'][i], slots: new Map([...block(p.m)].map(([k, v]) => [k, Math.round(v * 10) / 10])) }));
       return groupChart(ser, lo, hi, Math.ceil(Math.max(1, ...ser.flatMap((x) => [...x.slots.values()]))), '%'); })(),
     groups.length < 2 ? h('p.small', 'Only one kind of day so far — the comparison appears once there is both a weekday and a weekend pickup.') : null);
@@ -514,7 +516,7 @@ function groupChart(series, lo, hi, ymax, unit = '') {
         const g = el('g', {}); g.append(el('rect', { x: x0 + j * sw, y: y(v), width: Math.max(1, sw - 1), height: H - pad.b - y(v), fill: s.colour, rx: 2 }));
         g.append(el('title', {}, `${s.label}, ${hhmm(m)}–${hhmm(m + BLOCK)}: ${v}${unit || (v === 1 ? ' car' : ' cars')}`)); svg.append(g);
       });
-      if (m % 60 === 0) svg.append(el('text', { x: pad.l + i * bw, y: H - 5, class: 'axis' }, hhmm(m)));
+      if (m % 60 === 0) { svg.append(el('line', { x1: pad.l + i * bw, x2: pad.l + i * bw, y1: H - pad.b, y2: H - pad.b + 4, class: 'tick' })); svg.append(el('text', { x: pad.l + i * bw, y: H - 5, 'text-anchor': i ? 'middle' : 'start', class: 'axis' }, hhmm(m))); }
     }
     wrap.replaceChildren(svg);
   };
