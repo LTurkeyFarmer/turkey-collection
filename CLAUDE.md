@@ -30,7 +30,8 @@ and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) 
 CSS `zoom`, per device `turkey-admin-zoom`; ≥1000px the dashboard is one 8-column grid: donuts 3 tiles wide, Extras and spares 2,
 big donut + legend sized to the card; named container `dash` — an unnamed one breaks when `.donutcard` is also a container): live dashboard (boxes due / collected / at pickup / remaining,
 spares, extras, customers done/part/none, cars per N min (any 1–240, typed or 5/10/15/30/60, per device `turkey-admin-slot`, bars from midnight; one chart per day
-within opening hours, default 10:00–18:00, per device `turkey-admin-hours`, widened only if a car came outside them; redrawn to the card's width), busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
+within opening hours, default 10:00–18:00, per device `turkey-admin-hours`, widened only if a car came outside them; redrawn to the card's width; 300px tall, grid every whole step;
+Bars/Line squash toggle per device `turkey-admin-charttype`; "ResizeObserver loop" notices are not toasted), busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
 **Mark contacted** ticks with time + who, Hide contacted, CSV — for the end-of-day-2 reminder round); donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
 ticking each second with the pickup border colours; **Spare turkeys** tile → "See list" opens box / weight / status
@@ -97,6 +98,7 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
 
 ## Current state (22 Dec 2026 — collection day)
 - v1 live; setup, owner claim and rules done (owner's word; Claude can't see the console). Setup detail: docs/SETUP.md.
+- 22 Dec: only WhatsApp data in use today, so deploys during the day are fine (owner).
 - 22 Dec: owner turned test mode OFF and saved the real 2026 WhatsApp export (74 messages) as real data (owner's word).
   Customer list for 2026 not yet uploaded — when it is, the import rematches by box number automatically.
 - Boss may not adopt it this year → WhatsApp import (works with or without the list) is the fallback.

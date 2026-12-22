@@ -15,7 +15,8 @@ const LABEL = { checkin: 'Check-in', pickup: 'Pickup', admin: 'Admin' };
 const ROLE_VIEWS = { admin: ['admin', 'checkin', 'pickup'], checkin: ['checkin'], pickup: ['pickup'] };
 let cleanup = [], viewCleanup = null;
 const reset = () => { cleanup.forEach((f) => f()); cleanup = []; viewCleanup?.(); viewCleanup = null; };
-window.addEventListener('error', (e) => toast(e.message));
+// The browser's harmless "ResizeObserver loop…" notice (charts redraw to their width) is not an error worth a toast.
+window.addEventListener('error', (e) => { if (!/ResizeObserver loop/i.test(e.message || '')) toast(e.message); });
 window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong'));
 
 // iPads/phones pause pages in the background; force a fresh connection on return so the queue catches up.

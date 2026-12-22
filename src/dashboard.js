@@ -53,7 +53,7 @@ export function dashboard(stats, { title = '', live = true, onSlot = null, green
       tile('Cars per hour', s.carsPerHour ? s.carsPerHour.toFixed(1) : '–', 'average'),
       live && tile('Avg wait', fmtDur(s.avgWaitSec), `longest ${fmtDur(s.maxWaitSec)}`),
       live && waitTile(s.oldestWaitingAt, green, amber)),
-    onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot), hoursPicker(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
+    onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot), hoursPicker(onSlot), typeToggle(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
     chart(s.slots, s.slotMins),
     s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', fmtTime(b.at)), ` (${plural(b.cars, 'car')})`])) : null,
     !noList && s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
@@ -163,17 +163,33 @@ function chart(slots, slotMins = 15) {
   return h('div', days.map((d) => h('div.daychart', many ? h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))) : null, barChart(d.slots))));
 }
 // Sized to its card (owner 22 Dec: "dynamic size"): redrawn at the card's real width whenever it changes (window, zoom).
+// Chart height and Bars/Line toggle (owner 22 Dec), the choice kept per device.
+const CHART_H = 300;
+const TYPE_KEY = 'turkey-admin-charttype';
+const chartType = () => (localStorage.getItem(TYPE_KEY) === 'line' ? 'line' : 'bars');
+function typeToggle(onSlot) {
+  const on = chartType() === 'line';
+  const btn = h('button.squash', { role: 'switch', 'aria-checked': String(on), 'aria-label': 'Line chart', onclick: () => {
+    localStorage.setItem(TYPE_KEY, on ? 'bars' : 'line');
+    btn.classList.add('moving'); btn.setAttribute('aria-checked', String(!on));
+    setTimeout(() => onSlot?.(), 260); // let the thumb squash across before redrawing
+  } }, h('span.sq-thumb'));
+  return h('span.slotpick.sqwrap', ' · ', h(on ? 'span.sq-l' : 'span.sq-l.on', 'Bars'), btn, h(on ? 'span.sq-l.on' : 'span.sq-l', 'Line'));
+}
 function barChart(slots) {
   const wrap = h('div.chartwrap');
   const draw = () => {
-    const W = Math.max(240, Math.floor(wrap.clientWidth - 16) || 640), H = 190, pad = { l: 28, b: 26, t: 10 };
+    const W = Math.max(240, Math.floor(wrap.clientWidth - 16) || 640), H = CHART_H, pad = { l: 28, b: 26, t: 12 };
+    const line = chartType() === 'line';
     const max = Math.max(...slots.map((x) => x.cars), 1);
     const bw = (W - pad.l) / slots.length;
     const ns = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'chart', role: 'img', 'aria-label': 'Cars per time slot' });
     const y = (v) => H - pad.b - (v / max) * (H - pad.b - pad.t);
-    for (const v of [...new Set([0, Math.ceil(max / 2), max])]) {
+    // Taller chart (owner 22 Dec) with a grid line per whole step up to ~5 lines, so bar heights read against them.
+    const step = Math.max(1, Math.ceil(max / 5));
+    for (let v = 0; v <= max; v += step) {
       svg.append(el('line', { x1: pad.l, x2: W, y1: y(v), y2: y(v), class: 'grid' }));
       svg.append(el('text', { x: pad.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v));
     }
@@ -183,15 +199,22 @@ function barChart(slots) {
       const g = el('g', { class: 'barg' });
       g.append(el('rect', { x: pad.l + i * bw, y: pad.t, width: bw, height: H - pad.b - pad.t, class: 'hit' })); // bigger hover target
       const r = Math.min(4, w / 2);
-      if (sl.cars) g.append(el('path', { d: `M${x},${H - pad.b} V${top + r} a${r},${r} 0 0 1 ${r},-${r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${H - pad.b} Z`, class: 'bar' }));
+      if (sl.cars && !line) g.append(el('path', { d: `M${x},${H - pad.b} V${top + r} a${r},${r} 0 0 1 ${r},-${r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${H - pad.b} Z`, class: 'bar' }));
+      if (line && sl.cars) g.append(el('circle', { cx: pad.l + i * bw + bw / 2, cy: top, r: 3.5, class: 'dot' }));
       g.append(el('title', {}, `${fmtTime(sl.at)}: ${sl.cars} car${sl.cars === 1 ? '' : 's'}`));
       svg.append(g);
       if (i % every === 0) svg.append(el('text', { x: pad.l + i * bw + bw / 2, y: H - 8, 'text-anchor': 'middle', class: 'axis' }, fmtTime(sl.at)));
     });
+    if (line) {
+      const pts = slots.map((sl, i) => `${(pad.l + i * bw + bw / 2).toFixed(1)},${y(sl.cars).toFixed(1)}`);
+      const first = pad.l + bw / 2, last = pad.l + (slots.length - 1) * bw + bw / 2;
+      svg.insertBefore(el('path', { d: `M${first},${H - pad.b} L${pts.join(' L')} L${last},${H - pad.b} Z`, class: 'area' }), svg.querySelector('.barg'));
+      svg.insertBefore(el('polyline', { points: pts.join(' '), class: 'line' }), svg.querySelector('.barg'));
+    }
     wrap.replaceChildren(svg);
   };
   let last = 0;
-  if ('ResizeObserver' in window) new ResizeObserver(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } }).observe(wrap);
+  if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } })).observe(wrap);
   else requestAnimationFrame(draw);
   return wrap;
 }

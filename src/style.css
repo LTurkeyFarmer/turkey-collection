@@ -185,7 +185,7 @@ aside.queue { background:#fff; border:1px solid var(--line); border-radius:var(-
 .tvalue { font-size:1.75em; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.2; }
 .tsub { color:var(--muted); font-size:.85em; }
 .tile.ok .tvalue { color:var(--ok); } .tile.big .tvalue { color:var(--brand); }
-.chartwrap { min-height:190px; overflow-x:auto; background:#fff; border-radius:var(--r-card); padding:.5em; border:1px solid var(--line); }
+.chartwrap { min-height:300px; overflow-x:auto; background:#fff; border-radius:var(--r-card); padding:.5em; border:1px solid var(--line); }
 svg.chart { display:block; max-width:100%; }
 .slotpick input.hrs { width:auto; padding:.2em .4em; font:inherit; font-weight:700; }
 svg.chart .grid { stroke:rgba(23,34,45,.07); stroke-width:1; } svg.chart .axis { fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
@@ -350,3 +350,18 @@ label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } l
 .watable input.wafix { width:100%; min-width:14em; font:inherit; padding:.3em .45em; }
 .watable td.wabtns { white-space:nowrap; }
 .watable td.wabtns button { margin:0 .2em .2em 0; }
+/* Cars chart: line style + Bars/Line toggle with a squash thumb (dashboard.js typeToggle) */
+svg.chart .line { fill:none; stroke:var(--brand); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+svg.chart .area { fill:var(--brand); opacity:.12; }
+svg.chart .dot { fill:#fff; stroke:var(--brand); stroke-width:2; }
+svg.chart .barg:hover .dot { fill:var(--brand); }
+.sqwrap { gap:.45em; }
+.sq-l { color:var(--muted); font-weight:500; } .sq-l.on { color:var(--ink, #17222d); font-weight:700; }
+button.squash { position:relative; width:3em; height:1.6em; padding:0; border-radius:99px; border:1px solid var(--line); background:#e6ebf0; cursor:pointer; }
+button.squash[aria-checked="true"] { background:var(--brand); border-color:var(--brand); }
+.sq-thumb { position:absolute; top:.15em; left:.15em; width:1.2em; height:1.2em; border-radius:99px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25);
+  transition:transform .25s cubic-bezier(.3,1.4,.5,1); }
+button.squash[aria-checked="true"] .sq-thumb { transform:translateX(1.4em); }
+button.squash.moving .sq-thumb { animation:squash .25s ease-in-out; }
+@keyframes squash { 0% { width:1.2em; } 45% { width:1.9em; height:1em; top:.25em; } 100% { width:1.2em; } }
+@media (prefers-reduced-motion: reduce) { .sq-thumb { transition:none; } button.squash.moving .sq-thumb { animation:none; } }
