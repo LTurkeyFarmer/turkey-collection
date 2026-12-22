@@ -29,7 +29,7 @@ and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) 
 **Admin** (Google sign-in; owner = first to claim; laptop: up to 1400px wide (owner: "be sensible"; spares list ≤720px) + **Zoom** 70–125% in the top bar,
 CSS `zoom`, per device `turkey-admin-zoom`; ≥1000px the dashboard is one 8-column grid: donuts 3 tiles wide, Extras and spares 2,
 big donut + legend sized to the card; named container `dash` — an unnamed one breaks when `.donutcard` is also a container): live dashboard (boxes due / collected / at pickup / remaining,
-spares, extras, customers done/part/none, cars per 15 min, busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
+spares, extras, customers done/part/none, cars per N min (any 1–240, typed or 5/10/15/30/60, per device `turkey-admin-slot`, bars from midnight), busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,
 **Mark contacted** ticks with time + who, Hide contacted, CSV — for the end-of-day-2 reminder round); donuts for
 boxes stock/at pickup/collected and customers not yet/part/all, bars for extras + spares, "Longest wait now" tile
 ticking each second with the pickup border colours; **Spare turkeys** tile → "See list" opens box / weight / status

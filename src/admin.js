@@ -5,7 +5,7 @@ import {
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, rematch, toCSV, fullName } from './parse.js';
-import { dashboard, yearsView } from './dashboard.js';
+import { dashboard, yearsView, slotMins } from './dashboard.js';
 import { topbar } from './chrome.js';
 import { DEFAULT_GREEN_MINS, DEFAULT_AMBER_MINS } from './config.js';
 
@@ -48,7 +48,7 @@ export function adminView(ctx) {
     if (!customers.length && !picks.length) return h('p.hint', 'Upload the customer list first (Customers tab).');
     return h('div', settings?.testMode ? h('p.warnbox', 'Test mode: showing test check-ins only.') : null,
       !customers.length ? h('p.warnbox', 'No customer list yet: only cars, times and box numbers can be counted. Upload the list (Customers tab) and these pickups are matched to customers automatically.') : null,
-      dashboard(computeStats(customers, spares, picks), { live: true,
+      dashboard(computeStats(customers, spares, picks, new Date(), slotMins()), { live: true, onSlot: () => render(),
         green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS,
         customers, contacted: meta?.contacted || {},
         onContacted: async (c, on) => { try { await setContacted(c.id, on, ctx.user); } catch (e) { toast('Not saved: ' + e.message, 5000); } },
@@ -218,7 +218,7 @@ export function adminView(ctx) {
           txt = strFromU8(files[name]);
         } else txt = await f.text();
         const pickups = pickupsFromChat(txt, customers, spares);
-        waResult = { name: f.name, pickups, stats: computeStats(customers, spares, pickups) };
+        waResult = { name: f.name, pickups };
       } catch (e) { toast(e.message, 6000); }
       render();
     } });
@@ -233,7 +233,7 @@ export function adminView(ctx) {
         !customers.length ? h('p.warnbox', 'No customer list loaded: cars, times and box numbers are counted now. Save, then upload the list later — the saved box numbers are matched to customers then.') : null,
         issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
           h('table.tbl', h('tbody', issues.map((p) => h('tr', h('td', fmtTime(p.at, true)), h('td', p.text), h('td', p.issues.join('; '))))))) : h('p', '✓ Every message understood.'),
-        dashboard(r.stats, { live: false, title: 'From the WhatsApp export' }),
+        dashboard(computeStats(customers, spares, r.pickups, new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render() }),
         h('section.card', h('h3', 'Count these as collected'),
           h('p.small', `Saves these ${r.pickups.length} pickups as collected: their boxes and extras come off the live dashboard totals, their customers are ticked off (and drop out of check-in search and the Not yet collected list), and the Years tab can compare them with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
           settings?.testMode ? h('p.warnbox', 'Test mode is on: this is saved as test data, so Finish testing deletes it.') : null,

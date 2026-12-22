@@ -7,7 +7,17 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 let odoScope = '';
 const tile = (label, value, sub, cls = '') => h('div.tile' + cls, h('div.tlabel', label), h('div.tvalue', odometer(`${odoScope}|${label}`, value)), sub ? h('div.tsub', sub) : null);
 
-export function dashboard(stats, { title = '', live = true, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
+// Cars-per-interval chart: interval in minutes, any whole number 1–240, remembered per device (owner 22 Dec).
+const SLOT_KEY = 'turkey-admin-slot';
+export const slotMins = () => { const v = parseInt(localStorage.getItem(SLOT_KEY), 10); return v >= 1 && v <= 240 ? v : 15; };
+function slotPicker(onSlot) {
+  const inp = h('input.slotmins', { type: 'number', min: 1, max: 240, step: 1, value: slotMins(), 'aria-label': 'Minutes per bar' });
+  const set = (v) => { v = parseInt(v, 10); if (!(v >= 1 && v <= 240)) { inp.value = slotMins(); return; } localStorage.setItem(SLOT_KEY, String(v)); onSlot?.(); };
+  inp.addEventListener('change', () => set(inp.value));
+  return h('span.slotpick', inp, ' minutes ', [5, 10, 15, 30, 60].map((m) => h('button.sm.ghost', { onclick: () => set(m), 'aria-pressed': String(m === slotMins()) }, String(m))));
+}
+
+export function dashboard(stats, { title = '', live = true, onSlot = null, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
   const s = stats;
   odoScope = title;
   // No customer list yet (WhatsApp import saved first, owner 22 Dec): only what box numbers and cars can say.
@@ -43,7 +53,7 @@ export function dashboard(stats, { title = '', live = true, green = 3, amber = 5
       tile('Cars per hour', s.carsPerHour ? s.carsPerHour.toFixed(1) : '–', 'average'),
       live && tile('Avg wait', fmtDur(s.avgWaitSec), `longest ${fmtDur(s.maxWaitSec)}`),
       live && waitTile(s.oldestWaitingAt, green, amber)),
-    h('h3', `Cars checked in per ${s.slotMins} minutes`),
+    onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
     chart(s.slots),
     s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', fmtTime(b.at)), ` (${plural(b.cars, 'car')})`])) : null,
     !noList && s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,

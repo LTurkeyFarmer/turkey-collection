@@ -266,8 +266,9 @@ export function computeStats(customers, spares, pickups, now = new Date(), slotM
   const times = live.map((p) => p.at).filter(Boolean).sort((a, b) => a - b);
   const slots = new Map();
   for (const t of times) {
-    const d = new Date(t); d.setMinutes(Math.floor(d.getMinutes() / slotMins) * slotMins, 0, 0);
-    const k = d.getTime(); slots.set(k, (slots.get(k) || 0) + 1);
+    // Any interval (7, 20, 90 min…): bars counted from local midnight, so 15 still lands on :00/:15/:30/:45.
+    const mid = new Date(t); mid.setHours(0, 0, 0, 0);
+    const k = +mid + Math.floor((t - mid) / (slotMins * 60000)) * slotMins * 60000; slots.set(k, (slots.get(k) || 0) + 1);
   }
   let slotList = [];
   if (times.length) {

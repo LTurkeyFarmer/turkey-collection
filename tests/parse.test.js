@@ -148,3 +148,13 @@ test('WhatsApp import without a customer list: counted by box, matched when the 
   assert.equal(s.collected, 2); assert.equal(s.customers.done, 2); assert.equal(s.extras.Beef.gone, 1);
   assert.deepEqual(s.unknownBoxes, ['3']);
 });
+
+test('cars chart: any interval, counted from midnight', () => {
+  const at = (hh, mm) => new Date(2026, 11, 22, hh, mm);
+  const picks = [at(10, 1), at(10, 8), at(10, 22), at(11, 40)].map((t) => ({ at: t, boxes: [], status: 'done' }));
+  const s20 = computeStats([], [], picks, new Date(), 20);
+  assert.deepEqual(s20.slots.map((x) => [x.at.getHours(), x.at.getMinutes(), x.cars]), [[10, 0, 2], [10, 20, 1], [10, 40, 0], [11, 0, 0], [11, 20, 0], [11, 40, 1]]);
+  const s7 = computeStats([], [], picks, new Date(), 7);
+  assert.equal(s7.slots.reduce((a, x) => a + x.cars, 0), 4);
+  assert.equal(s7.slots[0].at.getHours() * 60 + s7.slots[0].at.getMinutes(), 595, '7-min bars start at 9:55 (85 × 7)');
+});

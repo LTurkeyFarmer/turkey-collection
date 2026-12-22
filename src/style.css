@@ -340,3 +340,8 @@ label.chk { display:flex; align-items:center; gap:.45em; margin:.4em 0 .7em; } l
 .odo-strip > span { height:1.2em; }
 .abadge { flex:none; display:inline-grid; place-items:center; min-width:1.8em; height:1.8em; padding:0 .4em; border-radius:99px; background:#fff; color:var(--red); font-weight:800; }
 @media (prefers-reduced-motion: reduce) { .pop { animation:none; } .odo-strip { transition:none; } }
+/* Chart interval picker (dashboard.js slotPicker) */
+.slothead { display:flex; flex-wrap:wrap; align-items:center; gap:.4em; }
+.slotpick { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.3em; font-weight:400; }
+.slotpick input.slotmins { width:4.5em; padding:.2em .4em; font:inherit; font-weight:700; }
+.slotpick button[aria-pressed="true"] { background:var(--brand); color:#fff; border-color:var(--brand); }
