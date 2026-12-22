@@ -49,8 +49,8 @@ count on other devices (unseen = newer than this device's `turkey-chat-seen`). T
 {text ≤300, uid, name, at}; staff post as themselves, admins delete. For "who wants a cuppa", never for cars.
 **WhatsApp fallback**: if the boss doesn't use the app on the day, the group chat export (.zip "Without media")
 uploaded in Admin → WhatsApp import previews the stats; **Save — count as collected** stores one done order per message
-(`source: 'whatsapp'`, `customerIds[]`, `extraOwners[]`, `test` = current mode — rules require it, owner must publish
-rules after 21 Dec change) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
+(`source: 'whatsapp'`, `customerIds[]`, `extraOwners[]`, `test` = current mode — rules require it; published by owner
+22 Dec, owner's word) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
 re-saving the same year (same mode) replaces the earlier import; Finish testing deletes a test-mode import.
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
 orders. Settings → **Wipe test data** (stay in test mode) / **Finish testing** (wipe + off), type DELETE: deletes
@@ -123,7 +123,7 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
 - Manifest `display: browser` (Google sign-in unreliable in iOS standalone).
 
 ## Open items
-- Rules with chat + alerts published by owner 19 Dec (owner's word); live app + chat confirmed working after `c7be05a`.
+- Latest rules (incl. WhatsApp import test tag) published by owner 22 Dec (owner's word). Chat + alerts rules 19 Dec; live app + chat confirmed working after `c7be05a`.
   FIXED 19 Dec: people not yet let in hung on "Loading…" (`shownRole` started null) — owner to confirm.
 - Check-in, 2nd visit by the same customer row: extras are not re-sent (`pick()` in `checkin.js`) — correct per owner
   (19 Dec: a customer takes the full order in one car; a return is a separate order, or rarely a missed item → "Add a
