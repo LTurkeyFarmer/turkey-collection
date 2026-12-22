@@ -95,8 +95,8 @@ check-ins exist today it says STOP (owner 19 Dec). Turn on again each year to re
 
 ## Current state (22 Dec 2026 — collection day)
 - v1 live; setup, owner claim and rules done (owner's word; Claude can't see the console). Setup detail: docs/SETUP.md.
-- 22 Dec: app still in TEST MODE with the sample list. Real cars checked in now are test data and Finish testing deletes
-  them — before the first real car: Finish testing → upload real list → assign spares. Not confirmed.
+- 22 Dec: owner turned test mode OFF and saved the real 2026 WhatsApp export (74 messages) as real data (owner's word).
+  Customer list for 2026 not yet uploaded — when it is, the import rematches by box number automatically.
 - Boss may not adopt it this year → WhatsApp import (works with or without the list) is the fallback.
 - Registered in `LTurkeyFarmer/farm-app-registry` (`APPS.md`).
 
