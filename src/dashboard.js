@@ -1,5 +1,5 @@
 // Dashboard: the same view for live orders and for an imported WhatsApp export (both become "pickups").
-import { h, fmtTime, fmtDur, download, plural, asDate, odometer } from './ui.js';
+import { h, fmtTime, fmtDur, download, plural, asDate, odometer, toast } from './ui.js';
 import { fullName, toCSV, searchCustomers } from './parse.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -53,8 +53,8 @@ export function dashboard(stats, { title = '', live = true, onSlot = null, green
       tile('Cars per hour', s.carsPerHour ? s.carsPerHour.toFixed(1) : '–', 'average'),
       live && tile('Avg wait', fmtDur(s.avgWaitSec), `longest ${fmtDur(s.maxWaitSec)}`),
       live && waitTile(s.oldestWaitingAt, green, amber)),
-    onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
-    chart(s.slots),
+    onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot), hoursPicker(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
+    chart(s.slots, s.slotMins),
     s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', fmtTime(b.at)), ` (${plural(b.cars, 'car')})`])) : null,
     !noList && s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
     noList ? null : notCollected(s, contacted, onContacted));
@@ -124,29 +124,76 @@ function itemBars(s) {
       h('div.itrack', h('span.' + cls, { style: `width:${pct(gone, due)}%` }))))));
 }
 
-function chart(slots) {
-  if (!slots.length) return h('p.hint', 'No cars yet.');
-  const W = Math.max(320, slots.length * 28), H = 180, pad = { l: 28, b: 26, t: 10 };
-  const max = Math.max(...slots.map((x) => x.cars), 1);
-  const bw = (W - pad.l) / slots.length;
-  const ns = 'http://www.w3.org/2000/svg';
-  const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Cars per time slot' });
-  const y = (v) => H - pad.b - (v / max) * (H - pad.b - pad.t);
-  for (const v of [0, Math.ceil(max / 2), max]) {
-    svg.append(el('line', { x1: pad.l, x2: W, y1: y(v), y2: y(v), class: 'grid' }));
-    svg.append(el('text', { x: pad.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v));
+// Opening hours for the cars chart (owner 22 Dec: "open 10-6", default 10:00–18:00), per device like the interval.
+// Slots outside the hours are hidden unless a car came then; one chart per day (no overnight gap).
+const HOURS_KEY = 'turkey-admin-hours';
+export const openHours = () => { const m = /^(\d{1,4})-(\d{1,4})$/.exec(localStorage.getItem(HOURS_KEY) || ''); const a = m ? +m[1] : 600, b = m ? +m[2] : 1080; return a < b ? [a, b] : [600, 1080]; };
+const toMin = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; };
+function hoursPicker(onSlot) {
+  const [a, b] = openHours();
+  const from = h('input.hrs', { type: 'time', step: 900, value: hhmm(a), 'aria-label': 'Open from' });
+  const to = h('input.hrs', { type: 'time', step: 900, value: hhmm(b), 'aria-label': 'Open until' });
+  const set = () => { const x = toMin(from.value), y = toMin(to.value); if (x == null || y == null || x >= y) { toast('Opening time must be before closing time'); return; } localStorage.setItem(HOURS_KEY, `${x}-${y}`); onSlot?.(); };
+  from.addEventListener('change', set); to.addEventListener('change', set);
+  return h('span.slotpick', ' · open ', from, ' to ', to);
+}
+function chartDays(slots, slotMins) {
+  const [a, b] = openHours(), days = new Map();
+  for (const sl of slots) {
+    const d = new Date(sl.at); const key = d.toDateString(), min = d.getHours() * 60 + d.getMinutes();
+    if (!days.has(key)) days.set(key, { at: d, all: [] });
+    days.get(key).all.push({ ...sl, min });
   }
-  slots.forEach((sl, i) => {
-    const w = Math.max(4, Math.min(bw - 4, 48)), x = pad.l + i * bw + (bw - w) / 2, top = y(sl.cars), hgt = H - pad.b - top;
-    const g = el('g', { class: 'barg' });
-    g.append(el('rect', { x: x - 1, y: pad.t, width: w + 2, height: H - pad.b - pad.t, class: 'hit' })); // bigger hover target
-    if (sl.cars) g.append(el('path', { d: `M${x},${H - pad.b} V${top + 4} a4,4 0 0 1 4,-4 h${w - 8} a4,4 0 0 1 4,4 V${H - pad.b} Z`, class: 'bar' }));
-    g.append(el('title', {}, `${fmtTime(sl.at)}: ${sl.cars} car${sl.cars === 1 ? '' : 's'}`));
-    svg.append(g);
-    if (i % Math.ceil(slots.length / 8) === 0) svg.append(el('text', { x: x + w / 2, y: H - 8, 'text-anchor': 'middle', class: 'axis' }, fmtTime(sl.at)));
+  return [...days.values()].filter((d) => d.all.some((x) => x.cars)).map((d) => {
+    const withCars = d.all.filter((x) => x.cars);
+    const lo = Math.min(a, withCars[0].min), hi = Math.max(b, withCars[withCars.length - 1].min + slotMins);
+    const mid = new Date(d.at); mid.setHours(0, 0, 0, 0);
+    const out = [];
+    for (let m = Math.floor(lo / slotMins) * slotMins; m < hi; m += slotMins) {
+      const hit = d.all.find((x) => x.min === m);
+      out.push({ at: new Date(+mid + m * 60000), cars: hit ? hit.cars : 0 });
+    }
+    return { at: d.at, slots: out };
   });
-  return h('div.chartwrap', svg);
+}
+function chart(slots, slotMins = 15) {
+  const days = chartDays(slots, slotMins);
+  if (!days.length) return h('p.hint', 'No cars yet.');
+  const many = days.length > 1;
+  return h('div', days.map((d) => h('div.daychart', many ? h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))) : null, barChart(d.slots))));
+}
+// Sized to its card (owner 22 Dec: "dynamic size"): redrawn at the card's real width whenever it changes (window, zoom).
+function barChart(slots) {
+  const wrap = h('div.chartwrap');
+  const draw = () => {
+    const W = Math.max(240, Math.floor(wrap.clientWidth - 16) || 640), H = 190, pad = { l: 28, b: 26, t: 10 };
+    const max = Math.max(...slots.map((x) => x.cars), 1);
+    const bw = (W - pad.l) / slots.length;
+    const ns = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'chart', role: 'img', 'aria-label': 'Cars per time slot' });
+    const y = (v) => H - pad.b - (v / max) * (H - pad.b - pad.t);
+    for (const v of [...new Set([0, Math.ceil(max / 2), max])]) {
+      svg.append(el('line', { x1: pad.l, x2: W, y1: y(v), y2: y(v), class: 'grid' }));
+      svg.append(el('text', { x: pad.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, v));
+    }
+    const every = Math.max(1, Math.ceil(46 / bw)); // a time label at least ~46px apart
+    slots.forEach((sl, i) => {
+      const w = Math.max(2, Math.min(bw - Math.min(4, bw * 0.25), 48)), x = pad.l + i * bw + (bw - w) / 2, top = y(sl.cars), hgt = H - pad.b - top;
+      const g = el('g', { class: 'barg' });
+      g.append(el('rect', { x: pad.l + i * bw, y: pad.t, width: bw, height: H - pad.b - pad.t, class: 'hit' })); // bigger hover target
+      const r = Math.min(4, w / 2);
+      if (sl.cars) g.append(el('path', { d: `M${x},${H - pad.b} V${top + r} a${r},${r} 0 0 1 ${r},-${r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${H - pad.b} Z`, class: 'bar' }));
+      g.append(el('title', {}, `${fmtTime(sl.at)}: ${sl.cars} car${sl.cars === 1 ? '' : 's'}`));
+      svg.append(g);
+      if (i % every === 0) svg.append(el('text', { x: pad.l + i * bw + bw / 2, y: H - 8, 'text-anchor': 'middle', class: 'axis' }, fmtTime(sl.at)));
+    });
+    wrap.replaceChildren(svg);
+  };
+  let last = 0;
+  if ('ResizeObserver' in window) new ResizeObserver(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } }).observe(wrap);
+  else requestAnimationFrame(draw);
+  return wrap;
 }
 
 // Spares tile: tap "See list" to open the spare boxes (box, weight, where it is) just below the tiles.

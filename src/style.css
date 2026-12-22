@@ -186,7 +186,8 @@ aside.queue { background:#fff; border:1px solid var(--line); border-radius:var(-
 .tsub { color:var(--muted); font-size:.85em; }
 .tile.ok .tvalue { color:var(--ok); } .tile.big .tvalue { color:var(--brand); }
 .chartwrap { overflow-x:auto; background:#fff; border-radius:var(--r-card); padding:.5em; border:1px solid var(--line); }
-svg.chart { width:100%; min-width:320px; height:200px; display:block; }
+svg.chart { display:block; max-width:100%; }
+.slotpick input.hrs { width:auto; padding:.2em .4em; font:inherit; font-weight:700; }
 svg.chart .grid { stroke:rgba(23,34,45,.07); stroke-width:1; } svg.chart .axis { fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
 svg.chart .bar { fill:var(--brand); } svg.chart .hit { fill:transparent; } svg.chart .barg:hover .bar { fill:var(--brand-d); } svg.chart .barg:hover .hit { fill:rgba(74,101,128,.08); }
 .tbl { width:100%; border-collapse:collapse; background:#fff; border-radius:var(--r-card); overflow:hidden; margin-top:.6em; font-size:.92em; box-shadow:0 0 0 1px var(--line); }
@@ -205,7 +206,7 @@ body.test-mode::before { content:'Test mode — check-ins will be deleted when t
 body.test-mode .tabs { top:1.7em; }
 body.test-mode .pickup { top:1.7em; }
 details.more { margin-top:.6em; } details.more summary { font-weight:400; color:var(--muted); font-size:.9em; }
-svg.chart.small { height:120px; }
+svg.chart.small { width:100%; min-width:320px; height:120px; }
 .daygroup { margin-top:1em; } .daychart { margin:.4em 0 .8em; } .dclabel { margin-bottom:.2em; }
 /* Dashboard charts. Categorical colours (validated for colour-blind separation, 19 Dec): stock blue, at-pickup
    orange, collected aqua. Kept apart from the wait colours (green/amber/red), which only mean wait time. */
