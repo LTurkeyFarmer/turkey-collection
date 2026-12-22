@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares , rematch, hasItems } from "../src/parse.js";
+import { parseCustomerRows, pickupsFromChat, computeStats, searchCustomers, parseWhatsApp, spareAssigner, withReservedSpares , rematch, hasItems, msgKey } from "../src/parse.js";
 
 // Same shape as the owner's sample spreadsheet (Dec 2026), plus test boxes used in the sample chat.
 const rows = [
@@ -178,4 +178,12 @@ test('chat-only WhatsApp messages are not cars', () => {
   const p = pickupsFromChat(chat, [], []);
   assert.deepEqual(p.map(hasItems), [false, true]);
   assert.equal(computeStats([], [], p.filter(hasItems)).cars, 1);
+});
+
+test('msgKey: same message, same key; any change, new key', () => {
+  const m = { at: new Date(2026, 11, 22, 9, 56, 45), sender: 'Al', text: 'All done at Aquatic habitat' };
+  assert.equal(msgKey(m), msgKey({ ...m }));
+  assert.notEqual(msgKey(m), msgKey({ ...m, text: 'All done' }));
+  assert.notEqual(msgKey(m), msgKey({ ...m, at: new Date(+m.at + 1000) }));
+  assert.match(msgKey(m), /^m[0-9a-z]+$/);
 });

@@ -2,7 +2,7 @@
 // Collections: settings/app, staff/{uid}, requests/{uid}, customers/{meta|c0..cN}, orders/{id}, seasons/{year}.
 // See docs/HANDOVER.md. Every order carries season (year) and test (made in test mode) so years can be compared.
 import {
-  doc, collection, query, where, orderBy, limitToLast, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction, arrayUnion, FieldPath,
+  doc, getDoc, collection, query, where, orderBy, limitToLast, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocs, deleteField, Timestamp, runTransaction, arrayUnion, FieldPath,
 } from 'firebase/firestore';
 import { db } from './fb.js';
 import { docsOf, asDate } from './ui.js';
@@ -27,6 +27,7 @@ export async function finishTesting({ customers = false, finish = true } = {}) {
     cust = await deleteWhere(collection(db, 'customers'));
     await deleteDoc(doc(db, 'seasons', String(new Date().getFullYear())));
   }
+  await deleteDoc(doc(db, 'seasons', waFixesId(new Date().getFullYear(), true))); // test-mode import corrections
   if (finish) await setTestMode(false);
   return { orders, chat, alerts, customers: cust };
 }
@@ -171,6 +172,13 @@ export async function saveWhatsAppHistory(pickups, customers, user, testMode = f
   }
   return { saved: pickups.length, replaced: gone.length, years };
 }
+
+/** WhatsApp import corrections (Re-read text / Not a pickup / OK as is), kept per year and mode so the next upload of
+ * the export remembers them (owner 22 Dec). Stored in seasons/wa-fixes-<year>[-test] (admins may write seasons). */
+const waFixesId = (year, test) => `wa-fixes-${year}${test ? '-test' : ''}`;
+export const loadWaFixes = async (year, test) => (await getDoc(doc(db, 'seasons', waFixesId(year, test)))).data()?.fixes || {};
+export const saveWaFix = (year, test, key, fix) =>
+  setDoc(doc(db, 'seasons', waFixesId(year, test)), { fixes: { [key]: fix || deleteField() } }, { merge: true });
 
 /** Order -> the shape computeStats() uses (same as a WhatsApp pickup). */
 export const orderToPickup = (o) => ({

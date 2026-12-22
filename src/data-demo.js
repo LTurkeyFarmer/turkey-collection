@@ -96,8 +96,16 @@ export const finishTesting = async ({ customers = false, finish = true } = {}) =
   const al = Object.entries(state.alerts || {}).filter(([, a]) => a.at >= t); al.forEach(([id]) => delete state.alerts[id]);
   let cust = 0;
   if (customers && state.customers) { cust = 1; state.customers = null; if (state.seasons) delete state.seasons[new Date().getFullYear()]; }
+  if (state.seasons) delete state.seasons[waId(new Date().getFullYear(), true)];
   if (finish) state.settings.testMode = false;
   save(); return { orders: ids.length, chat, alerts: al.length, customers: cust };
+};
+const waId = (y, t) => `wa-fixes-${y}${t ? '-test' : ''}`;
+export const loadWaFixes = async (year, test) => ({ ...(state.seasons?.[waId(year, test)]?.fixes || {}) });
+export const saveWaFix = async (year, test, key, fix) => {
+  const d = ((state.seasons ||= {})[waId(year, test)] ||= { fixes: {} });
+  if (fix) d.fixes[key] = fix; else delete d.fixes[key];
+  save();
 };
 export const loadHistory = async () => ({ orders: list().filter((o) => !o.test), seasons: state.seasons || {} });
 export const saveWhatsAppHistory = async (pickups, customers, user, testMode = false) => {

@@ -216,6 +216,15 @@ export function rematch(pickups, customers, spares = []) {
   });
 }
 
+/** Stable id for a chat message, so admin's corrections survive re-uploading the export (owner 22 Dec): its time,
+ * sender and original text, hashed (FNV-1a) to a short safe key. */
+export function msgKey(m) {
+  const s = `${+m.at}|${m.sender || ''}|${m.text || ''}`;
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h1 ^= s.charCodeAt(i); h1 = Math.imul(h1, 0x01000193); }
+  return 'm' + (h1 >>> 0).toString(36) + s.length.toString(36);
+}
+
 /** A WhatsApp message with no box, spare or extra ("All done", "created this group") is chat, not a car (owner 22 Dec):
  * never counted, saved or charted. */
 export const hasItems = (p) => !!((p.boxes || []).length || (p.spareBoxes || []).length || (p.extras || []).length);

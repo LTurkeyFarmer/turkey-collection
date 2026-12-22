@@ -1,10 +1,10 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary, pop } from './ui.js';
 import {
-  demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, orderToPickup,
+  demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, loadWaFixes, saveWaFix, orderToPickup,
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
-import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, hasItems, toCSV, fullName } from './parse.js';
+import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, hasItems, msgKey, toCSV, fullName } from './parse.js';
 const parseWhatsAppText = (txt, n) => parseWhatsApp(txt)[n]?.text || '';
 import { dashboard, yearsView, slotMins } from './dashboard.js';
 import { topbar } from './chrome.js';
@@ -223,14 +223,27 @@ export function adminView(ctx) {
           if (!name) throw new Error('No chat text file in that zip. Export with "Without media".');
           txt = strFromU8(files[name]);
         } else txt = await f.text();
-        waResult = { name: f.name, txt, fixes: {} };
+        // Corrections are remembered per message (time + sender + original text), so re-uploading the export — or a
+        // longer one later in the day — keeps them (owner 22 Dec).
+        const msgs = parseWhatsApp(txt);
+        const years = msgs.map((m) => m.at.getFullYear());
+        const year = years.length ? Math.max(...years) : new Date().getFullYear(), test = !!settings?.testMode;
+        const saved = await loadWaFixes(year, test);
+        const keys = msgs.map(msgKey);
+        waResult = { name: f.name, txt, keys, year, test, saved, remembered: keys.filter((k) => saved[k]).length };
       } catch (e) { toast(e.message, 6000); }
       render();
     } });
-    const r = waResult && { ...waResult, pickups: pickupsFromChat(waResult.txt, customers, spares, waResult.fixes) };
+    const fixesByN = waResult ? Object.fromEntries(waResult.keys.map((k, n) => [n, waResult.saved[k]]).filter(([, f]) => f)) : {};
+    const r = waResult && { ...waResult, fixes: fixesByN, pickups: pickupsFromChat(waResult.txt, customers, spares, fixesByN) };
     const issues = r ? r.pickups.filter((p) => p.issues.length) : [];
     const skipped = r ? Object.entries(r.fixes).filter(([, f]) => f.skip).map(([n]) => +n) : [];
-    const fix = (n, f) => { waResult.fixes[n] = f; render(); };
+    const fix = (n, f) => {
+      const k = waResult.keys[n];
+      if (f) waResult.saved[k] = f; else delete waResult.saved[k];
+      render();
+      saveWaFix(waResult.year, waResult.test, k, f || null).catch((e) => toast('Correction not remembered: ' + e.message, 6000));
+    };
     // A message to check: correct the text and Re-read, accept it as it is, or mark it Not a pickup (owner 22 Dec).
     const issueRow = (p) => {
       const inp = h('input.wafix', { value: p.text, 'aria-label': 'Message text' });
@@ -239,7 +252,7 @@ export function adminView(ctx) {
         h('td', inp, p.edited ? h('div.small', `Was: ${p.original}`) : null),
         h('td', p.issues.join('; ')),
         h('td.wabtns', h('button.sm', { onclick: () => fix(p.n, { text: inp.value.trim() }) }, 'Re-read'),
-          (p.boxes.length || p.spareBoxes.length || p.extras.length) ? h('button.sm.ghost', { onclick: () => fix(p.n, { ...(waResult.fixes[p.n] || {}), ok: true }) }, 'OK as is') : null,
+          (p.boxes.length || p.spareBoxes.length || p.extras.length) ? h('button.sm.ghost', { onclick: () => fix(p.n, { ...(fixesByN[p.n] || {}), ok: true }) }, 'OK as is') : null,
           h('button.sm.ghost', { onclick: () => fix(p.n, { skip: true }) }, 'Not a pickup')));
     };
     return h('div',
@@ -247,14 +260,14 @@ export function adminView(ctx) {
         h('p.small', 'The fallback if the group chat was used instead of this app. In WhatsApp on a phone: open the group → tap its name → Export chat → Without media. Send the .zip here. First it only shows the stats below; nothing changes until you press Save.'),
         input),
       r && h('div',
-        h('p', h('b', r.name), `: ${plural(r.pickups.length, 'message')} read.`),
+        h('p', h('b', r.name), `: ${plural(r.pickups.length, 'message')} read.`, r.remembered ? ` ${plural(r.remembered, 'correction')} remembered from earlier uploads.` : ''),
         !customers.length ? h('p.warnbox', 'No customer list loaded: cars, times and box numbers are counted now. Save, then upload the list later — the saved box numbers are matched to customers then.') : null,
         issues.length ? h('details.warnbox', { open: true }, h('summary', `${plural(issues.length, 'message')} to check`),
           h('p.small', 'Correct the text (e.g. "ABC 376 496") and press Re-read, press OK as is to count what was found, or Not a pickup for chat like "All done". Corrections only change this import, not WhatsApp.'),
           h('table.tbl.watable', h('tbody', issues.map(issueRow)))) : h('p', '✓ Every message understood.'),
         skipped.length ? h('details', h('summary', `${plural(skipped.length, 'message')} marked Not a pickup`),
           h('div', skipped.map((n) => h('div.row', h('span.small', parseWhatsAppText(waResult.txt, n)),
-            h('button.sm.ghost', { onclick: () => { delete waResult.fixes[n]; render(); } }, 'Undo'))))) : null,
+            h('button.sm.ghost', { onclick: () => fix(n, null) }, 'Undo'))))) : null,
         dashboard(computeStats(customers, spares, r.pickups.filter(hasItems), new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render() }),
         h('section.card', h('h3', 'Count these as collected'),
           h('p.small', `Saves these ${r.pickups.filter(hasItems).length} pickups as collected (messages with no box or extra are chat and are left out): their boxes and extras come off the live dashboard totals, their customers are ticked off (and drop out of check-in search and the Not yet collected list), and the Years tab can compare them with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),

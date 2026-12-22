@@ -38,7 +38,10 @@ iPhone export `_chat.txt` inside the zip: `[19/12/2026, 06:35:33] David: ATC 45`
 `CANCEL 45` removes box 45 from earlier lines. Unknown boxes and unparsed words are listed for checking.
 **Fixing messages in the preview** (owner 22 Dec): each "to check" row has the text in a box → **Re-read** (corrected
 text, this import only), **OK as is** (count what was found), **Not a pickup** (chatter; Undo in "marked Not a pickup").
-Corrections are `fixes[n]` passed to `pickupsFromChat()`. WhatsApp tags like `<This message was edited>` are stripped;
+Corrections are **remembered** (owner 22 Dec) in `seasons/wa-fixes-<year>[-test]` → `fixes: { <msgKey>: {text|skip|ok} }`,
+keyed by `msgKey()` (hash of time + sender + original text), saved the moment they're made and applied to every later
+upload of the export (a longer export keeps them; new messages are checked as normal). Finish testing deletes the `-test` doc.
+In the preview they become `fixes[n]` for `pickupsFromChat()`. WhatsApp tags like `<This message was edited>` are stripped;
 system lines ("created this group", "left") are dropped only when they have no digits. Extra words don't flag a message
 that has box numbers; extras-only messages with a sentence ("Peter Gray on his way… beef") are flagged.
 Import **without a customer list** (owner 22 Dec): nothing is flagged "not on the list"; saved orders keep the box
