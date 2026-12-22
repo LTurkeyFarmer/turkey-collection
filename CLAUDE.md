@@ -52,7 +52,7 @@ uploaded in Admin → WhatsApp import previews the stats; **Save — count as co
 (`source: 'whatsapp'`, `customerIds[]`, `extraOwners[]`, `test` = current mode — rules require it; published by owner
 22 Dec, owner's word) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
 **works without a customer list** (owner 22 Dec): saved box numbers/extra words are matched to
-whatever list is loaded later at read time (`rematch()` in parse.js; check-in links by box number); dashboard shows boxes/cars only until then;
+whatever list is loaded later at read time (`rematch()` in parse.js; check-in links by box number); dashboard always opens (no list → boxes/cars only, with a note that a WhatsApp preview needs Save to count);
 re-saving the same year (same mode) replaces the earlier import; Finish testing deletes a test-mode import.
 **Test mode** (on at first claim): every order carries `test` = current mode; live views show only the current mode's
 orders. Settings → **Wipe test data** (stay in test mode) / **Finish testing** (wipe + off), type DELETE: deletes

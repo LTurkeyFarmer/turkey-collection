@@ -45,9 +45,10 @@ export function adminView(ctx) {
 
   const dash = () => {
     const picks = rematch(shown().map(orderToPickup), customers, spares);
-    if (!customers.length && !picks.length) return h('p.hint', 'Upload the customer list first (Customers tab).');
     return h('div', settings?.testMode ? h('p.warnbox', 'Test mode: showing test check-ins only.') : null,
-      !customers.length ? h('p.warnbox', 'No customer list yet: only cars, times and box numbers can be counted. Upload the list (Customers tab) and these pickups are matched to customers automatically.') : null,
+      !customers.length ? h('p.warnbox', picks.length
+        ? 'No customer list yet: only cars, times and box numbers can be counted. Upload the list (Customers tab) and these pickups are matched to customers automatically.'
+        : 'No customer list and no pickups yet. Either upload the list (Customers tab), or import the WhatsApp chat (WhatsApp import tab) and press "Save — count as collected" — a preview alone doesn\'t show here.') : null,
       dashboard(computeStats(customers, spares, picks, new Date(), slotMins()), { live: true, onSlot: () => render(),
         green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS,
         customers, contacted: meta?.contacted || {},
