@@ -417,13 +417,16 @@ function cumulativeChart(years, lo, hi, seasons) {
       for (let m = lo; m < hi; m += 120) svg.append(el('text', { x: x0 + ((m - lo) / SLOT) * sx, y: H - 18, class: 'axis' }, hhmm(m)));
     }
     years.forEach((yr, i) => {
-      // Share of that year's boxes COLLECTED (owner 22 Dec, second thought: share of ordered was unrepresentative —
-      // years collect different fractions). So every line ends at 100%, including this year's so far.
-      const total = yr.days.reduce((a, d) => a + d.boxes, 0) || 1;
+      // Share of the boxes ORDERED, so a year that is 25% through by 13:00 stops at 25% at 13:00 and compares with
+      // earlier years at that time (owner 22 Dec). No ordered figure → share of collected, said in the legend.
+      const due = seasons?.[yr.year]?.boxesDue, total = due || yr.days.reduce((a, d) => a + d.boxes, 0) || 1;
       let acc = 0; const pts = [`${pad.l},${y(0)}`];
       const lastDay = yr.days.length - 1, lastM = Math.max(...[...yr.days[lastDay].bslots.keys()]);
       yr.days.forEach((d, di) => { for (let k = 0; k < perDay; k++) { if (di === lastDay && lo + k * SLOT > lastM) break; acc += d.bslots.get(lo + k * SLOT) || 0; pts.push(`${(pad.l + (di * perDay + k + 1) * sx).toFixed(1)},${y((acc / total) * 100).toFixed(1)}`); } });
       const c = YEAR_COLOURS[i % YEAR_COLOURS.length];
+      const [ex, ey] = pts[pts.length - 1].split(',').map(Number), pct = Math.round((acc / total) * 100);
+      const lbl = el('text', { x: Math.min(ex + 4, W - pad.r - 4), y: ey - 6, 'text-anchor': ex > W - 90 ? 'end' : 'start', class: 'yend', fill: c }, `${yr.year} ${pct}%`);
+      svg.append(el('circle', { cx: ex, cy: ey, r: 4, fill: c })); svg.append(lbl);
       const g = el('g', {}); g.append(el('polyline', { points: pts.join(' '), class: 'yline', stroke: c })); g.append(el('title', {}, `${yr.year}`)); svg.append(g);
     });
     wrap.replaceChildren(svg);
@@ -432,9 +435,9 @@ function cumulativeChart(years, lo, hi, seasons) {
   if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(() => { const w = wrap.clientWidth; if (w && Math.abs(w - last) > 2) { last = w; draw(); } })).observe(wrap);
   else requestAnimationFrame(draw);
   return h('div.daygroup', h('h3', 'Year on year'),
-    h('p.small', 'Running share of each year\'s collected boxes, through Day 1 then Day 2: 100% = every box that went that year. A steeper line = an earlier rush. This year\'s line covers the boxes gone so far.'),
+    h('p.small', 'Running share of each year\'s boxes ordered that had gone, through Day 1 then Day 2. Each line stops at that year\'s last box, labelled with how far it got — this year\'s stops at now, so compare it with where earlier years were at the same time. A year with no boxes ordered figure (type it in the table above) is shown as a share of what it collected.'),
     h('div.ylegend', years.map((yr, i) => { const due = seasons?.[yr.year]?.boxesDue, got = yr.days.reduce((a, d) => a + d.boxes, 0);
-      return h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year, h('span.small', ` ${got} boxes${due ? ` (${Math.round(got / due * 100)}% of ${due} ordered)` : ''}`)); })), wrap);
+      return h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year, h('span.small', due ? ` ${got} of ${due} ordered (${Math.round(got / due * 100)}%)` : ` ${got} boxes — no boxes ordered figure, shown as share of collected`)); })), wrap);
 }
 
 export function yearsView({ orders, seasons }, { onImport = null, onSetDue = null } = {}) {

@@ -42,7 +42,8 @@ disputes; CSV has the same; Cancel (only on cars still waiting) and confirm list
 queue in admin; pickup Undo only within 12 s for a wrong tap) — a later dispute (usually the wrong box picked up) is
 recorded on the loaded order: **Record a dispute** → box brought back (back in stock), box given, note → `disputes[]`;
 records need no other change; "loaded" name = whoever is signed in on the one pickup iPad, NOT who loaded the car), Customers (upload .xlsx/.csv), **Tracker** (tab id `years`; owner 22 Dec: per-year summary with boxes ordered typed in for past years
-(`seasons/{year}.manual`), year-on-year line = running share of that year's boxes COLLECTED (owner 22 Dec: share of ordered was unrepresentative), "Add a previous year" → WhatsApp import,
+(`seasons/{year}.manual`), year-on-year line = running share of boxes ORDERED (`seasons/{year}.boxesDue`; none → of collected, said in legend), stopping at the
+year's last box with an end label "2026 25%" so this year compares with earlier years at the same time (owner 22 Dec), "Add a previous year" → WhatsApp import,
 then one 240px chart per Day N with the years' bars side by side per 30 min, `groupChart()`),
 WhatsApp import (fallback, can be saved as history), Staff (let in + role), Settings (timings, test mode, owner).
 **Not on the list** → check-in can't fix it: name + vehicle → **Alert admin** (`alerts/{id}`); admins get a big red
