@@ -29,7 +29,7 @@ and the queue moves up; **Undo** bar (bottom-left, clear of the Loaded buttons) 
 **Admin** (Google sign-in; owner = first to claim; laptop: up to 1400px wide (owner: "be sensible"; spares list ≤720px) + **Zoom** 70–125% in the top bar,
 CSS `zoom`, per device `turkey-admin-zoom`; ≥1000px the dashboard is one 8-column grid: donuts 3 tiles wide, Extras and spares 2,
 big donut + legend sized to the card; named container `dash` — an unnamed one breaks when `.donutcard` is also a container): live dashboard (boxes due / collected / at pickup / remaining,
-spares, extras, customers done/part/none, cars per N min (any 1–240, typed or 5/10/15/30/60, per device `turkey-admin-slot`, bars from midnight; one chart per day
+spares, extras, customers done/part/none, cars per N min (any 1–240, typed or 5/10/15/30/60, per device `turkey-admin-slot`, bars from midnight; one chart per day, newest day on top,
 within that DATE's shop opening hours (shared, `seasons/hours.days['YYYY-MM-DD'] = {open, close}` minutes; owner 23 Dec: different each day of
 each year; unset → usual 10:00–18:00; edited on each dashboard day chart, the Tracker's Each day rows or its Shop opening hours card for any date), widened only if a car came outside them; redrawn to the card's width; 300px tall, grid every whole step;
 Bars/Line squash toggle per device `turkey-admin-charttype`; slots are periods: hover + Busiest say "10:00–10:15", axis times sit on the bar boundaries with a tick (owner 22 Dec); "ResizeObserver loop" notices are not toasted), busiest times, waits, **Not yet collected** list (phone/email from the sheet as tap-to-call/mail links,

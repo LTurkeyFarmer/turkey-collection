@@ -177,7 +177,8 @@ function chartDays(slots, slotMins, hours = {}) {
 function chart(slots, slotMins = 15, hours = {}, onHours = null) {
   const days = chartDays(slots, slotMins, hours);
   if (!days.length) return h('p.hint', 'No cars yet.');
-  return h('div', days.map((d) => h('div.daychart', h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })), ' · ', hoursEditor(d.key, hours, onHours)), barChart(d.slots, slotMins))));
+  // Newest day first (owner 23 Dec: today's chart is the one that matters on the day).
+  return h('div', [...days].reverse().map((d) => h('div.daychart', h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })), ' · ', hoursEditor(d.key, hours, onHours)), barChart(d.slots, slotMins))));
 }
 // Sized to its card (owner 22 Dec: "dynamic size"): redrawn at the card's real width whenever it changes (window, zoom).
 // Chart height and Bars/Line toggle (owner 22 Dec), the choice kept per device.
