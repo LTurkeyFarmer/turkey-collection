@@ -1,7 +1,7 @@
 // Admin: live dashboard, full log, customer list upload, staff, settings, WhatsApp export import.
 import { h, icon, mount, toast, fmtTime, fmtDur, asDate, download, plural, orderSummary, pop } from './ui.js';
 import {
-  demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, loadWaFixes, saveWaFix, saveSeasonDue, orderToPickup,
+  demo, resetDemo, assignSpare, setContacted, watchCustomers, saveCustomers, watchOrders, watchSettings, saveTimings, setTestMode, finishTesting, loadHistory, saveWhatsAppHistory, loadWaFixes, saveWaFix, saveSeasonDue, watchHours, saveDayHours, orderToPickup,
   completeOrder, addDispute, cancelOrder, restoreOrder, offerOwnership, cancelOwnershipOffer, watchStaff, watchRequests, letIn, setRole, removeStaff, rejectRequest,
 } from './data.js';
 import { parseCustomerRows, computeStats, pickupsFromChat, parseWhatsApp, rematch, hasItems, msgKey, matchFixes, toCSV, fullName } from './parse.js';
@@ -15,7 +15,10 @@ const ROLE_NAMES = { checkin: 'Check-in', pickup: 'Pickup', admin: 'Admin' };
 
 export function adminView(ctx) {
   let tab = sessionStorage.getItem('adminTab') || 'dash';
-  let customers = [], spares = [], meta = null, orders = [], settings = null, staff = [], requests = [];
+  let customers = [], spares = [], meta = null, orders = [], settings = null, staff = [], requests = [], hours = {};
+  // Shop opening hours per date, shared by every admin (owner 23 Dec).
+  const onHours = async (date, v) => { try { await saveDayHours(date, v); hours = { ...hours }; if (v) hours[date] = v; else delete hours[date]; render(); toast(v ? `${date}: open ${fmtMins(v.open)}–${fmtMins(v.close)}` : `${date}: opening hours cleared`); } catch (e) { toast('Not saved: ' + e.message, 6000); } };
+  const fmtMins = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   let waResult = null, preview = null, history = null, historyLoading = false;
   // Live views show this year's data for the current mode: test check-ins while testing, real ones after.
   const shown = () => orders.filter((o) => !!o.test === !!settings?.testMode);
@@ -54,7 +57,7 @@ export function adminView(ctx) {
       !customers.length ? h('p.warnbox', picks.length
         ? 'No customer list yet: only cars, times and box numbers can be counted. Upload the list (Customers tab) and these pickups are matched to customers automatically.'
         : 'No customer list and no pickups yet. Either upload the list (Customers tab), or import the WhatsApp chat (WhatsApp import tab) and press "Save — count as collected" — a preview alone doesn\'t show here.') : null,
-      dashboard(computeStats(customers, spares, picks, new Date(), slotMins()), { live: true, onSlot: () => render(),
+      dashboard(computeStats(customers, spares, picks, new Date(), slotMins()), { live: true, onSlot: () => render(), hours, onHours,
         green: settings?.greenMins || DEFAULT_GREEN_MINS, amber: settings?.amberMins || DEFAULT_AMBER_MINS,
         customers, contacted: meta?.contacted || {},
         onContacted: async (c, on) => { try { await setContacted(c.id, on, ctx.user); } catch (e) { toast('Not saved: ' + e.message, 5000); } },
@@ -209,7 +212,7 @@ export function adminView(ctx) {
     }
     if (!history) return h('p.hint', 'Loading every year…');
     return h('div', h('div.row', h('button.ghost.sm', { onclick: () => { history = null; render(); } }, 'Refresh')),
-      yearsView(history, {
+      yearsView(history, { hours, onHours,
         onImport: () => { tab = 'whatsapp'; sessionStorage.setItem('adminTab', tab); render(); window.scrollTo(0, 0); },
         onSetDue: async (year, n) => {
           try { await saveSeasonDue(year, n); history.seasons = { ...history.seasons, [year]: { ...(history.seasons[year] || {}), year, boxesDue: n, manual: true } }; render(); toast(`${year}: ${n} boxes ordered`); }
@@ -295,7 +298,7 @@ export function adminView(ctx) {
         skipped.length ? h('details', h('summary', `${plural(skipped.length, 'message')} marked Not a pickup`),
           h('div', skipped.map((n) => h('div.row', h('span.small', parseWhatsAppText(waResult.txt, n)),
             h('button.sm.ghost', { onclick: () => fix(n, null) }, 'Undo'))))) : null,
-        dashboard(computeStats(waCust, waSpares, r.pickups.filter(hasItems), new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render() }),
+        dashboard(computeStats(waCust, waSpares, r.pickups.filter(hasItems), new Date(), slotMins()), { live: false, title: 'From the WhatsApp export', onSlot: () => render(), hours, onHours }),
         h('section.card', h('h3', 'Count these as collected'),
           h('p.small', `Saves these ${r.pickups.filter(hasItems).length} pickups as collected (messages with no box or extra are chat and are left out): their boxes and extras come off the live dashboard totals, their customers are ticked off (and drop out of check-in search and the Not yet collected list), and the Years tab can compare them with other years. Saving again for the same year replaces the earlier import. Check the "to check" list first.`),
           settings?.testMode ? h('p.warnbox', 'Test mode is on: this is saved as test data, so Finish testing deletes it.') : null,
@@ -408,6 +411,7 @@ export function adminView(ctx) {
     watchCustomers((d) => { customers = d.customers; spares = d.spares; meta = d.meta; rerender(); }, (e) => toast(e.message)),
     watchOrders((o) => { orders = o; rerender(); }, (e) => toast(e.message)),
     watchSettings((s) => { settings = s; rerender(); }),
+    watchHours((m) => { hours = m; rerender(); }, () => {}),
   ];
   if (!demo) offs.push(watchStaff((s) => { staff = s; if (tab === 'staff') rerender(); }), watchRequests((r) => { requests = r; rerender(); }));
   else offs.push(watchStaff((s) => { staff = s; }), watchRequests((r) => { requests = r; }));

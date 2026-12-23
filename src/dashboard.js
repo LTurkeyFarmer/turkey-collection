@@ -17,7 +17,7 @@ function slotPicker(onSlot) {
   return h('span.slotpick', inp, ' minutes ', [5, 10, 15, 30, 60].map((m) => h('button.sm.ghost', { onclick: () => set(m), 'aria-pressed': String(m === slotMins()) }, String(m))));
 }
 
-export function dashboard(stats, { title = '', live = true, onSlot = null, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
+export function dashboard(stats, { title = '', live = true, onSlot = null, hours = {}, onHours = null, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
   const s = stats;
   odoScope = title;
   // No customer list yet (WhatsApp import saved first, owner 22 Dec): only what box numbers and cars can say.
@@ -53,8 +53,8 @@ export function dashboard(stats, { title = '', live = true, onSlot = null, green
       tile('Cars per hour', s.carsPerHour ? s.carsPerHour.toFixed(1) : '–', 'average'),
       live && tile('Avg wait', fmtDur(s.avgWaitSec), `longest ${fmtDur(s.maxWaitSec)}`),
       live && waitTile(s.oldestWaitingAt, green, amber)),
-    onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot), hoursPicker(onSlot), typeToggle(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
-    chart(s.slots, s.slotMins),
+    onSlot ? h('h3.slothead', 'Cars checked in per ', slotPicker(onSlot), typeToggle(onSlot)) : h('h3', `Cars checked in per ${s.slotMins} minutes`),
+    chart(s.slots, s.slotMins, hours, onHours),
     s.busiest.length ? h('p', 'Busiest: ', s.busiest.map((b, i) => [i ? ' · ' : '', h('b', period(b.at, s.slotMins)), ` (${plural(b.cars, 'car')})`])) : null,
     !noList && s.unknownBoxes.length ? h('p.warn', `Box numbers not on the customer list: ${s.unknownBoxes.join(', ')}`) : null,
     noList ? null : notCollected(s, contacted, onContacted));
@@ -126,21 +126,25 @@ function itemBars(s) {
 
 // Opening hours for the cars chart (owner 22 Dec: "open 10-6", default 10:00–18:00), per device like the interval.
 // Slots outside the hours are hidden unless a car came then; one chart per day (no overnight gap).
-const HOURS_KEY = 'turkey-admin-hours';
-export const openHours = () => { const m = /^(\d{1,4})-(\d{1,4})$/.exec(localStorage.getItem(HOURS_KEY) || ''); const a = m ? +m[1] : 600, b = m ? +m[2] : 1080; return a < b ? [a, b] : [600, 1080]; };
+// Shop opening hours per DATE, shared (seasons/hours, owner 23 Dec: different each day of each year). A date with none
+// set uses the usual 10:00–18:00 and says so. Charts span the opening hours, widened if a car came outside them.
+const USUAL = [600, 1080];
+export const dayOpen = (hours, key) => { const v = hours?.[key]; return v && v.open < v.close ? [v.open, v.close] : USUAL; };
 const toMin = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; };
-function hoursPicker(onSlot) {
-  const [a, b] = openHours();
-  const from = h('input.hrs', { type: 'time', step: 900, value: hhmm(a), 'aria-label': 'Open from' });
-  const to = h('input.hrs', { type: 'time', step: 900, value: hhmm(b), 'aria-label': 'Open until' });
-  const set = () => { const x = toMin(from.value), y = toMin(to.value); if (x == null || y == null || x >= y) { toast('Opening time must be before closing time'); return; } localStorage.setItem(HOURS_KEY, `${x}-${y}`); onSlot?.(); };
-  from.addEventListener('change', set); to.addEventListener('change', set);
-  return h('span.slotpick', ' · open ', from, ' to ', to);
+export function hoursEditor(key, hours, onHours, { compact = false } = {}) {
+  const set = hours?.[key], [a, b] = dayOpen(hours, key);
+  if (!onHours) return h('span', `open ${hhmm(a)}–${hhmm(b)}${set ? '' : ' (usual)'}`);
+  const from = h('input.hrs', { type: 'time', step: 900, value: hhmm(a), 'aria-label': `Opened ${key}` });
+  const to = h('input.hrs', { type: 'time', step: 900, value: hhmm(b), 'aria-label': `Closed ${key}` });
+  const save = () => { const x = toMin(from.value), y = toMin(to.value); if (x == null || y == null || x >= y) { toast('Opening time must be before closing time'); return; } if (set && set.open === x && set.close === y) return; onHours(key, { open: x, close: y }); };
+  from.addEventListener('change', save); to.addEventListener('change', save);
+  return h('span.slotpick.hrsedit', compact ? '' : 'open ', from, ' – ', to,
+    set ? h('button.link.sm', { onclick: () => onHours(key, null), title: 'Back to the usual hours' }, 'clear') : h('span.small.muted', compact ? ' usual' : ' usual — change to record this day\'s hours'));
 }
 // A slot is a period, not a moment (owner 22 Dec): "10:00–10:15".
 const period = (at, mins) => `${fmtTime(at)}–${fmtTime(new Date(+at + mins * 60000))}`;
-function chartDays(slots, slotMins) {
-  const [a, b] = openHours(), days = new Map();
+function chartDays(slots, slotMins, hours = {}) {
+  const days = new Map();
   for (const sl of slots) {
     const d = new Date(sl.at); const key = d.toDateString(), min = d.getHours() * 60 + d.getMinutes();
     if (!days.has(key)) days.set(key, { at: d, all: [] });
@@ -148,6 +152,7 @@ function chartDays(slots, slotMins) {
   }
   return [...days.values()].filter((d) => d.all.some((x) => x.cars)).map((d) => {
     const withCars = d.all.filter((x) => x.cars);
+    const [a, b] = dayOpen(hours, dayKey(d.at));
     const lo = Math.min(a, withCars[0].min), hi = Math.max(b, withCars[withCars.length - 1].min + slotMins);
     const mid = new Date(d.at); mid.setHours(0, 0, 0, 0);
     const out = [];
@@ -155,14 +160,13 @@ function chartDays(slots, slotMins) {
       const hit = d.all.find((x) => x.min === m);
       out.push({ at: new Date(+mid + m * 60000), cars: hit ? hit.cars : 0 });
     }
-    return { at: d.at, slots: out };
+    return { at: d.at, key: dayKey(d.at), slots: out };
   });
 }
-function chart(slots, slotMins = 15) {
-  const days = chartDays(slots, slotMins);
+function chart(slots, slotMins = 15, hours = {}, onHours = null) {
+  const days = chartDays(slots, slotMins, hours);
   if (!days.length) return h('p.hint', 'No cars yet.');
-  const many = days.length > 1;
-  return h('div', days.map((d) => h('div.daychart', many ? h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))) : null, barChart(d.slots, slotMins))));
+  return h('div', days.map((d) => h('div.daychart', h('div.small.dclabel', h('b', d.at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })), ' · ', hoursEditor(d.key, hours, onHours)), barChart(d.slots, slotMins))));
 }
 // Sized to its card (owner 22 Dec: "dynamic size"): redrawn at the card's real width whenever it changes (window, zoom).
 // Chart height and Bars/Line toggle (owner 22 Dec), the choice kept per device.
@@ -442,22 +446,36 @@ function cumulativeChart(years, lo, hi, seasons) {
       return h('span', h('span.yswatch', { style: `background:${YEAR_COLOURS[i % YEAR_COLOURS.length]}` }), ' ', yr.year, h('span.small', due ? ` ${got} of ${due} ordered (${Math.round(got / due * 100)}%)` : ` ${got} boxes — no boxes ordered figure, shown as share of collected`)); })), wrap);
 }
 
-export function yearsView({ orders, seasons }, { onImport = null, onSetDue = null } = {}) {
+function otherDateHours(hours, onHours) {
+  const date = h('input', { type: 'date', 'aria-label': 'Date' });
+  const from = h('input.hrs', { type: 'time', step: 900, value: '10:00', 'aria-label': 'Opened' }), to = h('input.hrs', { type: 'time', step: 900, value: '18:00', 'aria-label': 'Closed' });
+  const listed = Object.entries(hours).sort((a, b) => b[0].localeCompare(a[0]));
+  return h('section.card', h('h3', 'Shop opening hours'),
+    h('p.small', 'Hours differ each day and each year. Set them on a day\'s row below, on the dashboard chart, or here for any date — including a collection day still to come. Charts and "cars per open hour" use them; a date with none set uses the usual 10:00–18:00.'),
+    h('div.row.hrsedit', date, ' open ', from, ' – ', to, h('button.sm', { onclick: () => { const x = toMin(from.value), y = toMin(to.value); if (!date.value) return toast('Pick a date'); if (x == null || y == null || x >= y) return toast('Opening time must be before closing time'); onHours(date.value, { open: x, close: y }); } }, 'Save')),
+    listed.length ? h('p.small', 'Set: ', listed.map(([k, v], i) => [i ? ' · ' : '', h('b', new Date(k + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })), ` ${hhmm(v.open)}–${hhmm(v.close)}`])) : null);
+}
+
+export function yearsView({ orders, seasons }, { onImport = null, onSetDue = null, hours = {}, onHours = null } = {}) {
   const years = groupDays(orders);
   if (!years.length) return h('div', addYearCard(onImport), h('p.hint', 'No real pickups saved yet. Each year\'s check-ins (outside test mode), or a saved WhatsApp import, appear here.'));
   const all = years.flatMap((y) => y.days);
-  const lo = Math.min(...all.map((d) => Math.floor(minsOf(d.first) / 60) * 60)), hi = Math.max(...all.map((d) => Math.ceil((minsOf(d.last) + 1) / 60) * 60));
+  // Time axis: every day's opening hours (set ones only) and every car, to the hour.
+  const setH = all.map((d) => hours[dayKey(d.date)]).filter(Boolean);
+  const lo = Math.floor(Math.min(...all.map((d) => minsOf(d.first)), ...setH.map((v) => v.open)) / 60) * 60, hi = Math.ceil(Math.max(...all.map((d) => minsOf(d.last) + 1), ...setH.map((v) => v.close)) / 60) * 60;
   const dayNums = [...new Set(all.map((d) => d.day))].sort();
   return h('div.years',
     h('h3', 'Each year'), yearSummary(years, seasons, onSetDue),
     cumulativeChart(years, lo, hi, seasons),
     addYearCard(onImport),
+    onHours ? otherDateHours(hours, onHours) : null,
     h('h3', 'Each day'),
-    h('table.tbl', h('thead', h('tr', ['Year', 'Day', 'Date', 'Type', 'Cars', 'Boxes', 'First–last', `Busiest ${SLOT} min`, 'Avg wait', 'From'].map((x) => h('th', x)))),
+    h('table.tbl', h('thead', h('tr', ['Year', 'Day', 'Date', 'Type', 'Shop open', 'Cars', 'Cars per open hour', 'Boxes', 'First–last', `Busiest ${SLOT} min`, 'Avg wait', 'From'].map((x) => h('th', x)))),
       h('tbody', years.flatMap((y) => y.days.map((d, i) => h('tr',
         h('td', i === 0 ? h('b', y.year) : ''), h('td', `Day ${d.day}`),
         h('td', d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })),
-        h('td', d.weekend ? 'Weekend' : 'Weekday'), h('td', d.cars), h('td', d.boxes), h('td', `${fmtTime(d.first)}–${fmtTime(d.last)}`),
+        h('td', d.weekend ? 'Weekend' : 'Weekday'), h('td', hoursEditor(dayKey(d.date), hours, onHours, { compact: true })), h('td', d.cars),
+        h('td', (() => { const [a, b] = dayOpen(hours, dayKey(d.date)); return (d.cars / ((b - a) / 60)).toFixed(1); })()), h('td', d.boxes), h('td', `${fmtTime(d.first)}–${fmtTime(d.last)}`),
         h('td', d.peak ? `${hhmm(d.peak.at)}–${hhmm(d.peak.at + SLOT)} (${d.peak.cars})` : '–'), h('td', fmtDur(d.avgWait)), h('td', d.source)))))),
     h('div.tiles', years.map((y) => {
       const s = seasons?.[y.year];
@@ -466,7 +484,7 @@ export function yearsView({ orders, seasons }, { onImport = null, onSetDue = nul
     })),
     h('h3', 'Day by day'),
     h('p.small', `Cars checked in per ${BLOCK} minutes, the years side by side in each block. Same scale on every day.`),
-    (() => { const ser = dayNums.map((n) => years.map((y, i) => y.days[n - 1] && { label: `${y.year} ${y.days[n - 1].date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`, colour: YEAR_COLOURS[i % YEAR_COLOURS.length], slots: block(y.days[n - 1].slots) }).filter(Boolean));
+    (() => { const ser = dayNums.map((n) => years.map((y, i) => y.days[n - 1] && { label: `${y.year} ${y.days[n - 1].date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${hours[dayKey(y.days[n - 1].date)] ? ` (open ${dayOpen(hours, dayKey(y.days[n - 1].date)).map(hhmm).join('–')})` : ''}`, colour: YEAR_COLOURS[i % YEAR_COLOURS.length], slots: block(y.days[n - 1].slots) }).filter(Boolean));
       const top = Math.max(1, ...ser.flat().flatMap((x) => [...x.slots.values()]));
       return dayNums.map((n, i) => h('div.daygroup', h('h3', `Day ${n}`), groupChart(ser[i], lo, hi, top))); })(),
     dayTypeProfiles(all, lo, hi));

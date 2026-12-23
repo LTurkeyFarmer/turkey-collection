@@ -173,6 +173,11 @@ export async function saveWhatsAppHistory(pickups, customers, user, testMode = f
   return { saved: pickups.length, replaced: gone.length, years };
 }
 
+/** Shop opening hours per date, every year in one doc (owner 23 Dec: hours differ each day of each year).
+ *  seasons/hours { days: { 'YYYY-MM-DD': { open, close } } } — minutes from midnight. Admins write seasons/*. */
+export const watchHours = (cb, err) => onSnapshot(doc(db, 'seasons', 'hours'), (s) => cb(s.data()?.days || {}), err);
+export const saveDayHours = (date, v) => setDoc(doc(db, 'seasons', 'hours'), { days: { [date]: v || deleteField() } }, { merge: true });
+
 /** A previous year's boxes ordered, typed in on the Tracker (no customer list for old years). Never this year's doc. */
 export const saveSeasonDue = (year, boxesDue) =>
   setDoc(doc(db, 'seasons', String(year)), { year, boxesDue, manual: true }, { merge: true });

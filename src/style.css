@@ -379,3 +379,7 @@ svg.chart .daysep { stroke:var(--line); stroke-dasharray:4 4; }
 .chartwrap.mid { min-height:240px; }
 svg.chart .yend { font-size:12px; font-weight:700; paint-order:stroke; stroke:#fff; stroke-width:3px; }
 svg.chart .tick { stroke:var(--muted); stroke-width:1; }
+.hrsedit input.hrs { width:auto; padding:.15em .3em; font:inherit; min-height:0; }
+.hrsedit .muted { color:var(--muted); }
+.hrsedit { white-space:nowrap; }
+.hrsedit input[type=date] { width:auto; min-height:0; padding:.15em .3em; font:inherit; }

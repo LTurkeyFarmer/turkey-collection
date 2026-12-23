@@ -50,6 +50,10 @@ Corrections (owner 22 Dec): **Use this text** (or Enter) saves the typed text; i
 straight away (no separate OK) and listed under "corrected messages" with Undo. A message starting with a number
 ("Box 74 …") has no vehicle marker — the number is the box.
 
+**Opening hours** (owner 23 Dec): one doc `seasons/hours` `{ days: { 'YYYY-MM-DD': { open, close } } }` (minutes from
+midnight), all years, shared by every admin (`watchHours` / `saveDayHours`; admins may write seasons, no rule change).
+Not touched by Finish testing. Unset dates use 10:00–18:00 and say "usual".
+
 **Previous years** (owner 22 Dec): an export whose latest message is from an earlier year is parsed with no customer
 list and saved with that year's `season`, so it only appears on the Tracker. Boxes ordered for old years are typed in the
 Tracker's "Each year" table → `seasons/{year}` `{boxesDue, manual:true}` (admins may write seasons). A message with more
