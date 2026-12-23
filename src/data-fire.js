@@ -175,6 +175,8 @@ export async function saveWhatsAppHistory(pickups, customers, user, testMode = f
 
 /** Shop opening hours per date, every year in one doc (owner 23 Dec: hours differ each day of each year).
  *  seasons/hours { days: { 'YYYY-MM-DD': { open, close } } } — minutes from midnight. Admins write seasons/*. */
+/** This year's seasons doc (boxes ordered typed on the Tracker, or from the customer list). */
+export const watchSeason = (year, cb, err) => onSnapshot(doc(db, 'seasons', String(year)), (s) => cb(s.data() || null), err);
 export const watchHours = (cb, err) => onSnapshot(doc(db, 'seasons', 'hours'), (s) => cb(s.data()?.days || {}), err);
 export const saveDayHours = (date, v) => setDoc(doc(db, 'seasons', 'hours'), { days: { [date]: v || deleteField() } }, { merge: true });
 

@@ -17,16 +17,26 @@ function slotPicker(onSlot) {
   return h('span.slotpick', inp, ' minutes ', [5, 10, 15, 30, 60].map((m) => h('button.sm.ghost', { onclick: () => set(m), 'aria-pressed': String(m === slotMins()) }, String(m))));
 }
 
-export function dashboard(stats, { title = '', live = true, onSlot = null, hours = {}, onHours = null, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
+export function dashboard(stats, { title = '', live = true, onSlot = null, hours = {}, onHours = null, boxesDue = 0, onTracker = null, green = 3, amber = 5, onAssignSpare = null, customers = [], contacted = null, onContacted = null } = {}) {
   const s = stats;
   odoScope = title;
   // No customer list yet (WhatsApp import saved first, owner 22 Dec): only what box numbers and cars can say.
   const noList = !s.customers.total && !s.spares.total;
+  // With a boxes-ordered total typed on the Tracker (owner 23 Dec: WhatsApp-only year) the box figures and pie still work.
+  const due = noList ? boxesDue : 0, left = Math.max(0, due - s.boxesSeen);
   const top = noList
     ? h('div.tiles',
-      tile('Boxes collected', s.boxesSeen, 'distinct box numbers'),
+      due ? tile('Boxes due', due, 'typed on the Tracker') : null,
+      tile(due ? 'Collected' : 'Boxes collected', s.boxesSeen, due ? `${pct(s.boxesSeen, due)}%` : 'distinct box numbers', '.ok'),
+      due ? tile('Remaining', left, `${pct(left, due)}%`, '.big') : null,
       ...Object.entries(s.extrasSeen).map(([k, n]) => tile(k, n, 'collected')))
     : null;
+  const noListPies = noList && due ? h('div.donuts',
+    donut('Boxes', [
+      { label: 'Still to go', value: left, cls: 'k-stock' },
+      { label: 'Collected', value: s.boxesSeen, cls: 'k-done' }], 'boxes'),
+    h('section.card.donutcard', h('h3', 'Customers'), h('p.small', 'Needs the customer list: who has collected, part or nothing comes from matching box numbers to names. Upload it on Customers and this fills in, with Not yet collected below.'))) : null;
+  const noDueNote = noList && !due ? h('p.hint', 'Type this year\'s boxes ordered on the Tracker (2026 row) to see boxes remaining and the pie chart.', onTracker ? [' ', h('button.link.sm', { onclick: onTracker }, 'Go to Tracker')] : null) : null;
   return h('div.dash',
     title && h('h2', title),
     top || h('div.tiles',
@@ -36,6 +46,7 @@ export function dashboard(stats, { title = '', live = true, onSlot = null, hours
       tile('Remaining', s.remaining, `${pct(s.remaining, s.due)}%`, '.big'),
       sparesTile(s.spares),
       ...Object.entries(s.extras).map(([k, v]) => tile(k, `${v.gone} / ${v.due}`, `${v.due - v.gone} still to go`))),
+    noListPies, noDueNote,
     noList ? null : sparesList(s.spares, live ? onAssignSpare : null, customers),
     noList ? null : h('div.donuts',
       donut('Boxes', [

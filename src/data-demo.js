@@ -100,6 +100,7 @@ export const finishTesting = async ({ customers = false, finish = true } = {}) =
   if (finish) state.settings.testMode = false;
   save(); return { orders: ids.length, chat, alerts: al.length, customers: cust };
 };
+export const watchSeason = (year, cb) => on(() => cb(state.seasons?.[year] || null));
 export const watchHours = (cb) => on(() => cb({ ...(state.seasons?.hours?.days || {}) }));
 export const saveDayHours = async (date, v) => { const d = (((state.seasons ||= {}).hours ||= { days: {} }).days ||= {}); if (v) d[date] = v; else delete d[date]; save(); };
 export const saveSeasonDue = async (year, boxesDue) => { (state.seasons ||= {})[year] = { ...(state.seasons[year] || {}), year, boxesDue, manual: true }; save(); };

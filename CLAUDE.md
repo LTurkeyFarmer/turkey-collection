@@ -59,7 +59,8 @@ or charted, and already-saved ones are ignored: `hasItems()`); **Save — count 
 (`source: 'whatsapp'`, `customerIds[]`, `extraOwners[]`, `test` = current mode — rules require it; published by owner
 22 Dec, owner's word) so boxes/extras come off live totals, customers are ticked and hidden from check-in search;
 **works without a customer list** (owner 22 Dec): saved box numbers/extra words are matched to
-whatever list is loaded later at read time (`rematch()` in parse.js; check-in links by box number); dashboard always opens (no list → boxes/cars only, with a note that a WhatsApp preview needs Save to count);
+whatever list is loaded later at read time (`rematch()` in parse.js; check-in links by box number); dashboard always opens (no list → boxes/cars only, with a note that a WhatsApp preview needs Save to count; with this year's boxes ordered
+typed on the Tracker (`watchSeason`) it also shows Boxes due / Remaining + the Boxes pie — Customers pie still needs the list, owner 23 Dec);
 a chat from an earlier year is counted by box number only (never matched to this year's list) and only shows on the Tracker;
 messages with >4 box numbers are flagged (shop list at close of play, owner 22 Dec);
 re-saving the same year (same mode) replaces the earlier import; Finish testing deletes a test-mode import.
